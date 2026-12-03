@@ -80,6 +80,7 @@ export interface SpoExtractionResult {
   model: string;
   tahun: string;
   kmUnit: string;
+  jenisService?: string;
   jasaList: SpoExtractedItem[];
   sparepartList: SpoExtractedItem[];
 }

@@ -14,6 +14,7 @@ import {
   applyClientPreset,
   calculateInvoiceTotals,
   createEmptyLineItem,
+  extractYearFromInvoiceDate,
   formatCurrencyComma,
   formatDateIndonesian,
   generateAutoSpk,
@@ -68,10 +69,21 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({ data, onChan
 
   const handleDatePickerChange = (isoValue: string) => {
     const formatted = formatDateIndonesian(isoValue);
+    const derivedYear = extractYearFromInvoiceDate(formatted, isoValue);
     onChange((prev) => ({
       ...prev,
       tglInvIso: isoValue,
       tglInv: formatted || prev.tglInv,
+      tahun: derivedYear || prev.tahun,
+    }));
+  };
+
+  const handleManualDateChange = (nextTglInv: string) => {
+    const derivedYear = extractYearFromInvoiceDate(nextTglInv);
+    onChange((prev) => ({
+      ...prev,
+      tglInv: nextTglInv,
+      tahun: derivedYear || prev.tahun,
     }));
   };
 
@@ -254,9 +266,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({ data, onChan
                   id="input-tgl-inv"
                   type="text"
                   value={data.tglInv}
-                  onChange={(e) =>
-                    onChange((prev) => ({ ...prev, tglInv: e.target.value }))
-                  }
+                  onChange={(e) => handleManualDateChange(e.target.value)}
                   placeholder="10 November 2026"
                   className={inputClass}
                 />
@@ -365,7 +375,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({ data, onChan
               onChange={(e) =>
                 onChange((prev) => ({ ...prev, tahun: e.target.value }))
               }
-              placeholder="2023"
+              placeholder="2026"
               className={inputClass}
             />
           </div>

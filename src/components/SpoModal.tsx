@@ -9,15 +9,20 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { SpoExtractionResult } from '../types/invoice';
+import { SpoExtractedItem, SpoExtractionResult } from '../types/invoice';
 import { dmyToIso, formatCurrencyComma } from '../utils/invoiceLogic';
 import { extractTextFromPdfFile, fileToBase64 } from '../utils/pdfReader';
-import { parseSpoTextLocally } from '../utils/spoParser';
+import {
+  applyChSuffixToJasaList,
+  parseSpoTextLocally,
+  sanitizeOlxItemDescription,
+} from '../utils/spoParser';
 
 interface SpoModalProps {
   isOpen: boolean;
   onClose: () => void;
   onApplyExtraction: (extracted: SpoExtractionResult) => void;
+  invoiceYear?: string;
 }
 
 /**
@@ -31,6 +36,7 @@ export const SpoModal: React.FC<SpoModalProps> = ({
   isOpen,
   onClose,
   onApplyExtraction,
+  invoiceYear = '',
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -89,20 +95,53 @@ export const SpoModal: React.FC<SpoModalProps> = ({
       if (payload.result) {
         const aiRes = payload.result;
         const tanggalDmy = typeof aiRes.tanggalSpo === 'string' ? aiRes.tanggalSpo : '';
+        const detectedPreset =
+          aiRes.presetId === 'GOFLEET' || aiRes.presetId === 'OLX'
+            ? aiRes.presetId
+            : null;
+        const jenisService =
+          typeof aiRes.jenisService === 'string'
+            ? aiRes.jenisService.replace(/\s+/g, ' ').trim()
+            : '';
+
+        const shouldSanitizeOlx = detectedPreset !== 'GOFLEET';
+        const normalizeItems = (rawItems: unknown): SpoExtractedItem[] => {
+          if (!Array.isArray(rawItems)) return [];
+          return rawItems
+            .map((item) => {
+              const obj = item as Partial<SpoExtractedItem>;
+              const rawName = String(obj.nama || '').replace(/\s+/g, ' ').trim();
+              const cleanName = shouldSanitizeOlx
+                ? sanitizeOlxItemDescription(rawName)
+                : rawName;
+              return {
+                nama: cleanName,
+                hargaSatuan: Math.max(0, Math.round(Number(obj.hargaSatuan) || 0)),
+                qty: Math.max(1, Math.round(Number(obj.qty) || 1)),
+              };
+            })
+            .filter((item) => item.nama.length > 0);
+        };
+
+        const rawJasaList = normalizeItems(aiRes.jasaList);
+        const jasaList =
+          detectedPreset === 'GOFLEET'
+            ? applyChSuffixToJasaList(rawJasaList, jenisService)
+            : rawJasaList;
+        const sparepartList = normalizeItems(aiRes.sparepartList);
+
         setParsedResult({
-          presetId:
-            aiRes.presetId === 'GOFLEET' || aiRes.presetId === 'OLX'
-              ? aiRes.presetId
-              : null,
+          presetId: detectedPreset,
           nomorSpo: aiRes.nomorSpo || '',
           tanggalSpoDmy: tanggalDmy,
           tanggalSpoIso: dmyToIso(tanggalDmy),
           noPolisi: aiRes.noPolisi || '',
           model: aiRes.model || '',
-          tahun: aiRes.tahun || '',
+          tahun: '',
           kmUnit: aiRes.kmUnit ? String(aiRes.kmUnit).replace(/[.,\s]/g, '') : '',
-          jasaList: Array.isArray(aiRes.jasaList) ? aiRes.jasaList : [],
-          sparepartList: Array.isArray(aiRes.sparepartList) ? aiRes.sparepartList : [],
+          jenisService,
+          jasaList,
+          sparepartList,
         });
       }
     } catch (err: unknown) {
@@ -357,7 +396,7 @@ export const SpoModal: React.FC<SpoModalProps> = ({
                 <div className="p-2.5 bg-white rounded-lg border border-[#94B4C1]/40">
                   <div className="text-[10px] text-[#547792]">Tahun</div>
                   <div className="font-bold text-[#213448] mt-0.5">
-                    {parsedResult.tahun || '(Diisi Manual)'}
+                    {invoiceYear || '(Ikuti Tahun Invoice)'}
                   </div>
                 </div>
                 <div className="p-2.5 bg-white rounded-lg border border-[#94B4C1]/40">

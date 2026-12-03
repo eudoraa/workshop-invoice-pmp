@@ -8,6 +8,7 @@ import {
   SpoExtractionResult,
   TemplateStyle,
 } from '../types/invoice';
+import { applyChSuffixToJasaList, sanitizeOlxItemDescription } from './spoParser';
 
 export const WORKSHOP_INFO = {
   name: 'CV PERKASA MANDIRI PUTRA',
@@ -139,6 +140,36 @@ export function dmyToIso(dmy: string): string {
 }
 
 /**
+ * Extracts the 4-digit year from Tanggal Invoice text (e.g. "30 November 2026")
+ * or ISO date string (e.g. "2026-11-30").
+ */
+export function extractYearFromInvoiceDate(tglInv: string, tglInvIso?: string): string {
+  const textMatch = (tglInv || '').match(/\b(19\d{2}|20\d{2}|21\d{2})\b/);
+  if (textMatch) {
+    return textMatch[1];
+  }
+  const isoMatch = (tglInvIso || '').trim().match(/^(\d{4})-\d{2}-\d{2}$/);
+  if (isoMatch) {
+    return isoMatch[1];
+  }
+  return '';
+}
+
+/**
+ * Returns InvoiceData with `tahun` synchronized to the 4-digit year of `tglInv` / `tglInvIso`.
+ */
+export function syncInvoiceYearFromDate(data: InvoiceData): InvoiceData {
+  const derivedYear = extractYearFromInvoiceDate(data.tglInv, data.tglInvIso);
+  if (!derivedYear || data.tahun === derivedYear) {
+    return data;
+  }
+  return {
+    ...data,
+    tahun: derivedYear,
+  };
+}
+
+/**
  * Generates automatic No. SPK following pattern: SPK/PMP/GR/[4 digit terakhir No. Invoice]
  * Defaults to SPK/PMP/GR/- when No. Invoice is empty.
  */
@@ -226,6 +257,7 @@ export function createInitialInvoiceData(todayIso?: string): InvoiceData {
     todayIso ||
     `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const preset = CLIENT_PRESETS.GOFLEET;
+  const formattedTglInv = formatDateIndonesian(defaultIso);
 
   return {
     presetId: 'GOFLEET',
@@ -233,13 +265,13 @@ export function createInitialInvoiceData(todayIso?: string): InvoiceData {
     noSpk: 'SPK/PMP/GR/-',
     includeSpk: preset.includeSpk,
     spkManualOverride: false,
-    tglInv: formatDateIndonesian(defaultIso),
+    tglInv: formattedTglInv,
     tglInvIso: defaultIso,
     kategoriPekerjaan: preset.kategoriPekerjaan,
     hal: '1',
     noPolisi: '',
     model: '',
-    tahun: '',
+    tahun: extractYearFromInvoiceDate(formattedTglInv, defaultIso),
     nomorSpo: '',
     namaKlien: preset.namaKlien,
     alamatBaris1: preset.alamatBaris1,
@@ -287,10 +319,13 @@ export function applyClientPreset(current: InvoiceData, presetId: ClientPresetId
     preset.includeSpk && !current.spkManualOverride
       ? generateAutoSpk(current.noInv)
       : current.noSpk;
+  const syncedYear =
+    extractYearFromInvoiceDate(current.tglInv, current.tglInvIso) || current.tahun;
 
   return {
     ...current,
     presetId: preset.id,
+    tahun: syncedYear,
     namaKlien: preset.namaKlien,
     alamatBaris1: preset.alamatBaris1,
     alamatBaris2: preset.alamatBaris2,
@@ -433,9 +468,13 @@ export function normalizeAddressText(text: string): string {
 export function normalizeInvoiceData(data: InvoiceData): InvoiceData {
   const normalizedBaris1 = normalizeAddressText(data.alamatBaris1);
   const normalizedBaris2 = normalizeAddressText(data.alamatBaris2);
+  const syncedYear =
+    extractYearFromInvoiceDate(data.tglInv, data.tglInvIso) || data.tahun;
+
   if (
     normalizedBaris1 === data.alamatBaris1 &&
-    normalizedBaris2 === data.alamatBaris2
+    normalizedBaris2 === data.alamatBaris2 &&
+    syncedYear === data.tahun
   ) {
     return data;
   }
@@ -443,6 +482,7 @@ export function normalizeInvoiceData(data: InvoiceData): InvoiceData {
     ...data,
     alamatBaris1: normalizedBaris1,
     alamatBaris2: normalizedBaris2,
+    tahun: syncedYear,
   };
 }
 
@@ -528,8 +568,28 @@ export function resolveSpoToInvoiceAndPkb(params: {
 }): ApplySpoPlanResult {
   const { currentInvoice, currentPkb, extracted, activePage } = params;
 
+  const detectedPreset = detectSpoClientPreset(extracted);
+  const nextPresetId = detectedPreset || currentInvoice.presetId;
+  const withPreset = applyClientPreset(currentInvoice, nextPresetId);
+
+  const sanitizeForPreset = (name: string): string =>
+    detectedPreset === 'GOFLEET'
+      ? (name || '').replace(/\s+/g, ' ').trim()
+      : sanitizeOlxItemDescription(name);
+
+  const normalizedExtractedJasa =
+    detectedPreset === 'GOFLEET'
+      ? applyChSuffixToJasaList(extracted.jasaList, extracted.jenisService)
+      : extracted.jasaList
+          .map((item) => ({ ...item, nama: sanitizeForPreset(item.nama) }))
+          .filter((item) => item.nama.length > 0);
+
+  const normalizedExtractedSparepart = extracted.sparepartList
+    .map((item) => ({ ...item, nama: sanitizeForPreset(item.nama) }))
+    .filter((item) => item.nama.length > 0);
+
   const createClonedJasa = (): LineItem[] =>
-    extracted.jasaList.map((item) => ({
+    normalizedExtractedJasa.map((item) => ({
       ...createEmptyLineItem(),
       nama: item.nama,
       hargaSatuan: Math.round(Number(item.hargaSatuan) || 0),
@@ -537,23 +597,23 @@ export function resolveSpoToInvoiceAndPkb(params: {
     }));
 
   const createClonedSparepart = (): LineItem[] =>
-    extracted.sparepartList.map((item) => ({
+    normalizedExtractedSparepart.map((item) => ({
       ...createEmptyLineItem(),
       nama: item.nama,
       hargaSatuan: Math.round(Number(item.hargaSatuan) || 0),
       qty: Math.max(1, Math.round(Number(item.qty) || 1)),
     }));
 
-  const detectedPreset = detectSpoClientPreset(extracted);
-  const nextPresetId = detectedPreset || currentInvoice.presetId;
-  const withPreset = applyClientPreset(currentInvoice, nextPresetId);
+  const invoiceYear =
+    extractYearFromInvoiceDate(withPreset.tglInv, withPreset.tglInvIso) ||
+    withPreset.tahun;
 
   const nextInvoice: InvoiceData = {
     ...withPreset,
     nomorSpo: extracted.nomorSpo || withPreset.nomorSpo,
     noPolisi: extracted.noPolisi || withPreset.noPolisi,
     model: extracted.model || withPreset.model,
-    tahun: extracted.tahun,
+    tahun: invoiceYear,
     jasaList: createClonedJasa(),
     sparepartList: createClonedSparepart(),
   };

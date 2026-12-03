@@ -34,6 +34,7 @@ import {
 import {
   createInitialInvoiceData,
   createInitialPkbData,
+  extractYearFromInvoiceDate,
   getPrintDocumentTitle,
   getTargetPdfFilename,
   getTargetPkbFilename,
@@ -41,6 +42,7 @@ import {
   parseTemplateStyle,
   resolveDisplaySpk,
   resolveSpoToInvoiceAndPkb,
+  syncInvoiceYearFromDate,
   syncPkbNoFromInvoice,
 } from './utils/invoiceLogic';
 import { generateAndDownloadInvoicePdf } from './utils/pdfGenerator';
@@ -152,6 +154,11 @@ export default function App() {
       syncPkbNoFromInvoice(prev, invoiceData.presetId, invoiceData.noInv)
     );
   }, [invoiceData.noInv, invoiceData.presetId]);
+
+  // Synchronize Tahun automatically whenever Tanggal Invoice changes (GoFleet & OLXMobbi)
+  useEffect(() => {
+    setInvoiceData((prev) => syncInvoiceYearFromDate(prev));
+  }, [invoiceData.tglInv, invoiceData.tglInvIso]);
 
   // Auto-dismiss notification toast
   useEffect(() => {
@@ -495,6 +502,10 @@ export default function App() {
         isOpen={isSpoModalOpen}
         onClose={() => setIsSpoModalOpen(false)}
         onApplyExtraction={handleApplySpoExtraction}
+        invoiceYear={extractYearFromInvoiceDate(
+          invoiceData.tglInv,
+          invoiceData.tglInvIso
+        )}
       />
 
       {/* Modal Konfirmasi Reset Form */}

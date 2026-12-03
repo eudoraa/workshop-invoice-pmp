@@ -7,6 +7,7 @@ import {
   CLIENT_PRESETS,
   createInitialInvoiceData,
   createInitialPkbData,
+  extractYearFromInvoiceDate,
   formatCurrencyComma,
   formatDateIndonesian,
   formatNoPolisiSpaced,
@@ -21,10 +22,17 @@ import {
   parseTemplateStyle,
   PKB_WORKSHOP_INFO,
   resolveSpoToInvoiceAndPkb,
+  syncInvoiceYearFromDate,
   syncPkbNoFromInvoice,
   updateNoInvoice,
 } from './invoiceLogic';
-import { convertGoFleetDateToDmy, parseSpoTextLocally } from './spoParser';
+import {
+  applyChSuffixToJasaList,
+  convertGoFleetDateToDmy,
+  formatChServiceSuffix,
+  parseSpoTextLocally,
+  sanitizeOlxItemDescription,
+} from './spoParser';
 
 test('generateAutoSpk and generateAutoPkbNo extract last 4 characters accurately', () => {
   assert.equal(generateAutoSpk('PMP20266922'), 'SPK/PMP/GR/6922');
@@ -137,12 +145,13 @@ test('parseSpoTextLocally parses GoFleet SPO with Tanggal SPO, KM Unit, and item
   assert.equal(parsed.tanggalSpoIso, '2026-11-04');
   assert.equal(parsed.noPolisi, 'B1550DOC');
   assert.equal(parsed.model, 'DAIHATSU SIGRA');
-  assert.equal(parsed.tahun, '2023');
+  assert.equal(parsed.tahun, '');
+  assert.equal(parsed.jenisService, 'CH. 220000');
   assert.equal(parsed.kmUnit, '220162');
 
   assert.equal(parsed.jasaList.length, 1);
   assert.deepEqual(parsed.jasaList[0], {
-    nama: 'JASA SERVICE KECIL',
+    nama: 'JASA SERVICE KECIL CH. 220.000',
     qty: 1,
     hargaSatuan: 20000,
   });
@@ -298,6 +307,7 @@ test('resolveSpoToInvoiceAndPkb isolates OLXMobbi SPO to Invoice only and syncs 
   assert.equal(goFleetPlan.syncedToPkb, true);
   assert.equal(goFleetPlan.nextInvoice.presetId, 'GOFLEET');
   assert.equal(goFleetPlan.nextInvoice.noPolisi, 'B1550DOC');
+  assert.equal(goFleetPlan.nextInvoice.tahun, '2026');
   assert.equal(goFleetPlan.nextPkb.noPkb, 'PMP6909');
   assert.equal(goFleetPlan.nextPkb.tanggalPkb, '04/11/2026');
   assert.equal(goFleetPlan.nextPkb.noPolisi, 'B 1550 DOC');
@@ -357,4 +367,309 @@ test('getPrintDocumentTitle strips .pdf extension for browser print job title', 
     'PKB_PMP6909_B1550DOC'
   );
 });
+
+test('parseSpoTextLocally merges 2+ line GoFleet descriptions, supports liter* & flexible units, and handles 2-page SPOs cleanly', () => {
+  const multiPageGoFleetSpo = `
+    PT SOLUSI MOBILITAS BANGSA (gofleet)
+    Nomor SPO : PO-SMB-2611-009123
+    Tanggal SPO : 11/12/2026
+    Nomor SPK : PR-SMB-2611-019001
+    Keterangan Unit : B1415DOL / TOYOTA/CALYA/1.2 E MT/2023
+    Jenis Service : CH. 160000 KM Unit : 160450
+    No Code Description Qty Unit Price Total
+    1 MMD-001507 JASA PERGANTIAN OLI 1 Units 100.000 100.000
+    LENGKAP
+    2 MMD-001290 ELEMENT SUB-ASSY, AIR
+    CLEANER FILTER - CALYA/SIGRA 1 Units 85.000 85.000
+    3 | MMD-001282 | MANUAL TRANSMISSION FLUID | 2 | liter* | 70.000 | 140.000
+    Page 1/2
+    PT SOLUSI MOBILITAS BANGSA (gofleet)
+    No Code Description Qty Unit Price Total
+    4 MMD-001311 BRAKE FLUID DOT 3
+    BOTOL ORIGINAL TOYOTA 1 Botol 55.000 55.000
+    5 MMD-001420 MINYAK REM & PEMBERSIH
+    SISTEM PENGEREMAN
+    PAKET HEMAT 1 Pack 45.000 45.000
+    Total 425.000
+    * Harga dapat berubah sewaktu-waktu
+    Page 2/2
+  `;
+
+  const parsed = parseSpoTextLocally(multiPageGoFleetSpo);
+  assert.equal(parsed.presetId, 'GOFLEET');
+  assert.equal(parsed.noPolisi, 'B1415DOL');
+  assert.equal(parsed.model, 'TOYOTA CALYA');
+  assert.equal(parsed.tahun, '');
+  assert.equal(parsed.jenisService, 'CH. 160000');
+  assert.equal(parsed.kmUnit, '160450');
+
+  assert.equal(parsed.jasaList.length, 1);
+  assert.deepEqual(parsed.jasaList[0], {
+    nama: 'JASA PERGANTIAN OLI LENGKAP CH. 160.000',
+    qty: 1,
+    hargaSatuan: 100000,
+  });
+
+  assert.equal(parsed.sparepartList.length, 4);
+  assert.deepEqual(parsed.sparepartList[0], {
+    nama: 'ELEMENT SUB-ASSY, AIR CLEANER FILTER - CALYA/SIGRA',
+    qty: 1,
+    hargaSatuan: 85000,
+  });
+  assert.deepEqual(parsed.sparepartList[1], {
+    nama: 'MANUAL TRANSMISSION FLUID',
+    qty: 2,
+    hargaSatuan: 70000,
+  });
+  assert.deepEqual(parsed.sparepartList[2], {
+    nama: 'BRAKE FLUID DOT 3 BOTOL ORIGINAL TOYOTA',
+    qty: 1,
+    hargaSatuan: 55000,
+  });
+  assert.deepEqual(parsed.sparepartList[3], {
+    nama: 'MINYAK REM & PEMBERSIH SISTEM PENGEREMAN PAKET HEMAT',
+    qty: 1,
+    hargaSatuan: 45000,
+  });
+});
+
+test('formatChServiceSuffix and applyChSuffixToJasaList prioritize SERVICE BERKALA, avoid duplicates, and propagate to Invoice & PKB', () => {
+  assert.equal(formatChServiceSuffix('CH. 160000'), 'CH. 160.000');
+  assert.equal(formatChServiceSuffix('CH.180.000'), 'CH. 180.000');
+  assert.equal(formatChServiceSuffix('CH 220000'), 'CH. 220.000');
+  assert.equal(formatChServiceSuffix('GENERAL REPAIR'), '');
+  assert.equal(formatChServiceSuffix(''), '');
+
+  // Prioritizes SERVICE BERKALA over jasaList[0] and appends to ONLY 1 row
+  const withBerkala = applyChSuffixToJasaList(
+    [
+      { nama: 'JASA TUNE UP', qty: 1, hargaSatuan: 50000 },
+      { nama: 'JASA SERVICE BERKALA', qty: 1, hargaSatuan: 150000 },
+    ],
+    'CH. 160000'
+  );
+  assert.equal(withBerkala[0].nama, 'JASA TUNE UP');
+  assert.equal(withBerkala[1].nama, 'JASA SERVICE BERKALA CH. 160.000');
+
+  // Calling again does NOT duplicate CH. suffix
+  const idempotent = applyChSuffixToJasaList(withBerkala, 'CH. 160000');
+  assert.equal(idempotent[1].nama, 'JASA SERVICE BERKALA CH. 160.000');
+
+  // Non-CH jenisService leaves list untouched
+  const nonCh = applyChSuffixToJasaList(
+    [{ nama: 'JASA PERGANTIAN OLI LENGKAP', qty: 1, hargaSatuan: 100000 }],
+    'GENERAL REPAIR'
+  );
+  assert.equal(nonCh[0].nama, 'JASA PERGANTIAN OLI LENGKAP');
+
+  // resolveSpoToInvoiceAndPkb applies CH. suffix to BOTH Invoice and PKB even when given raw AI-style extraction
+  const initialInv = updateNoInvoice(createInitialInvoiceData('2026-11-17'), 'PMP20266999');
+  const initialPkb = createInitialPkbData('2026-11-17');
+  const plan = resolveSpoToInvoiceAndPkb({
+    currentInvoice: initialInv,
+    currentPkb: initialPkb,
+    activePage: 'INVOICE',
+    extracted: {
+      presetId: 'GOFLEET',
+      nomorSpo: 'PO-SMB-2611-009123',
+      tanggalSpoDmy: '12/11/2026',
+      tanggalSpoIso: '2026-11-12',
+      noPolisi: 'B1415DOL',
+      model: 'TOYOTA CALYA',
+      tahun: '2023', // even if stale AI/manual input passes vehicle year, Invoice Tahun must follow Tanggal Invoice
+      kmUnit: '160450',
+      jenisService: 'CH. 160000',
+      jasaList: [{ nama: 'JASA PERGANTIAN OLI LENGKAP', qty: 1, hargaSatuan: 100000 }],
+      sparepartList: [{ nama: 'MANUAL TRANSMISSION FLUID', qty: 2, hargaSatuan: 70000 }],
+    },
+  });
+
+  assert.equal(plan.nextInvoice.tahun, '2026');
+  assert.equal(plan.nextInvoice.jasaList[0].nama, 'JASA PERGANTIAN OLI LENGKAP CH. 160.000');
+  assert.equal(plan.nextPkb.jasaList[0].nama, 'JASA PERGANTIAN OLI LENGKAP CH. 160.000');
+  assert.equal(plan.nextPkb.sparepartList[0].nama, 'MANUAL TRANSMISSION FLUID');
+  assert.equal(plan.nextPkb.sparepartList[0].qty, 2);
+});
+
+test('parseSpoTextLocally merges multi-line OLXMobbi descriptions and leaves tahun empty', () => {
+  const sampleOlxMultiline = `
+    PT. SERASI MITRA MOBIL - OLXMOBBI
+    Nomor PO : PO/B2C27/26/11/000019
+    Tanggal Cetak : 15 November 2026
+    Keterangan Unit : B1640DFM / TOYOTA/AVANZA/1.5 G AT/2021
+    Kode Pekerjaan dan Pergantian Part/Bahan Qty Harga Satuan (Rp) Tax (Rp) Jumlah (Rp)
+    JS-000737JASA SERVICE STEERING 1.0 850,000.00 0.00 850,000.00
+    RACK LENGKAP
+    M88-SPRI001-0002ELEMENT SUB-ASSY, AIR
+    CLEANER FILTER AVANZA 1.0 120,000.00 0.00 120,000.00
+    Total 970,000.00
+    Page 1/1
+  `;
+
+  const parsed = parseSpoTextLocally(sampleOlxMultiline);
+  assert.equal(parsed.presetId, 'OLX');
+  assert.equal(parsed.tahun, '');
+  assert.equal(parsed.jasaList.length, 1);
+  assert.equal(parsed.jasaList[0].nama, 'JASA SERVICE STEERING RACK LENGKAP');
+  assert.equal(parsed.sparepartList.length, 1);
+  assert.equal(parsed.sparepartList[0].nama, 'ELEMENT SUB-ASSY, AIR CLEANER FILTER AVANZA');
+});
+
+test('Tahun always follows 4-digit year from Tanggal Invoice across init, preset switch, manual edit, and normalization', () => {
+  assert.equal(extractYearFromInvoiceDate('17 November 2026', '2026-11-17'), '2026');
+  assert.equal(extractYearFromInvoiceDate('30 November 2027', '2026-11-17'), '2027');
+  assert.equal(extractYearFromInvoiceDate('', '2028-03-01'), '2028');
+
+  const init = createInitialInvoiceData('2026-11-17');
+  assert.equal(init.tahun, '2026');
+
+  // Switching preset preserves invoice date year
+  const olx = applyClientPreset(init, 'OLX');
+  assert.equal(olx.tahun, '2026');
+
+  // Manual Tanggal Invoice edit updates tahun via syncInvoiceYearFromDate
+  const afterManualEdit = syncInvoiceYearFromDate({
+    ...olx,
+    tglInv: '05 Januari 2028',
+  });
+  assert.equal(afterManualEdit.tahun, '2028');
+
+  // Stale localStorage tahun (e.g. old vehicle year 2023) is normalized to Tanggal Invoice year
+  const normalized = normalizeInvoiceData({
+    ...init,
+    tglInv: '17 November 2026',
+    tglInvIso: '2026-11-17',
+    tahun: '2023',
+  });
+  assert.equal(normalized.tahun, '2026');
+});
+
+test('sanitizeOlxItemDescription strips all M88, SBNP, SPRL, SPRH, SPRI, JS, and 4-digit code prefixes without truncating normal names', () => {
+  // Mandatory verification cases
+  assert.equal(
+    sanitizeOlxItemDescription('M88-SBNP002- SEAL COVER VALVE'),
+    'SEAL COVER VALVE'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('M88-SBNP002-0005 SEAL COVER VALVE'),
+    'SEAL COVER VALVE'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('M88-SPRL018-COWL PANEL'),
+    'COWL PANEL'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('M88-SPRL01 0000 COWL PANEL'),
+    'COWL PANEL'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('M88-SPRH001-00 SHOCK ABSORBER RR LH'),
+    'SHOCK ABSORBER RR LH'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('JS-000737 JASA SERVICE STEERING RACK'),
+    'JASA SERVICE STEERING RACK'
+  );
+
+  // Orphaned sub-codes & 3-line PDF fragments
+  assert.equal(
+    sanitizeOlxItemDescription('SBNP002-0005 SEAL COVER VALVE'),
+    'SEAL COVER VALVE'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('SPRL018-COWL PANEL'),
+    'COWL PANEL'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('SPRH001-00 SHOCK ABSORBER RR LH'),
+    'SHOCK ABSORBER RR LH'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('0000 COWL PANEL'),
+    'COWL PANEL'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('0005 SEAL COVER VALVE'),
+    'SEAL COVER VALVE'
+  );
+  assert.equal(
+    sanitizeOlxItemDescription('M88- SBNP002- 0005 SEAL COVER VALVE'),
+    'SEAL COVER VALVE'
+  );
+
+  // Normal part names without codes MUST NOT be truncated
+  assert.equal(sanitizeOlxItemDescription('OLI WIN 10W-30'), 'OLI WIN 10W-30');
+  assert.equal(sanitizeOlxItemDescription('SEAL COVER VALVE'), 'SEAL COVER VALVE');
+  assert.equal(sanitizeOlxItemDescription('0W-20 SYNTHETIC OIL'), '0W-20 SYNTHETIC OIL');
+  assert.equal(sanitizeOlxItemDescription('SPARK PLUG IRIDIUM'), 'SPARK PLUG IRIDIUM');
+});
+
+test('parseSpoTextLocally and resolveSpoToInvoiceAndPkb return clean OLXMobbi descriptions across single-line and multi-line M88/JS codes', () => {
+  const sampleOlxComplex = `
+    PT. SERASI MITRA MOBIL - OLXMOBBI
+    Nomor PO : PO/B2C27/26/11/000088
+    Tanggal Cetak : 20 November 2026
+    Keterangan Unit : B1888KLM HONDA HR-V 1.5 E CVT
+    Kode Pekerjaan dan Pergantian Part/Bahan Qty Harga Satuan (Rp) Tax (Rp) Jumlah (Rp)
+    JS-000737 JASA SERVICE STEERING RACK 1.0 850,000.00 0.00 850,000.00
+    M88-SBNP002- SEAL COVER VALVE 1.0 185,000.00 0.00 185,000.00
+    0005
+    M88-SPRL018-COWL PANEL 1.0 420,000.00 0.00 420,000.00
+    M88-SPRL01 0000
+    COWL PANEL FRONT 1.0 310,000.00 0.00 310,000.00
+    M88-
+    SPRH001-00
+    SHOCK ABSORBER RR LH 2.0 650,000.00 0.00 1,300,000.00
+    Total 3,065,000.00
+  `;
+
+  const parsed = parseSpoTextLocally(sampleOlxComplex);
+  assert.equal(parsed.presetId, 'OLX');
+  assert.equal(parsed.jasaList.length, 1);
+  assert.equal(parsed.jasaList[0].nama, 'JASA SERVICE STEERING RACK');
+
+  assert.equal(parsed.sparepartList.length, 4);
+  assert.deepEqual(
+    parsed.sparepartList.map((i) => i.nama),
+    [
+      'SEAL COVER VALVE',
+      'COWL PANEL',
+      'COWL PANEL FRONT',
+      'SHOCK ABSORBER RR LH',
+    ]
+  );
+
+  // Also verify resolveSpoToInvoiceAndPkb sanitizes dirty AI-style OLX output as post-processing safety net
+  const initInv = createInitialInvoiceData('2026-11-20');
+  const initPkb = createInitialPkbData('2026-11-20');
+  const resolved = resolveSpoToInvoiceAndPkb({
+    currentInvoice: initInv,
+    currentPkb: initPkb,
+    activePage: 'INVOICE',
+    extracted: {
+      presetId: 'OLX',
+      nomorSpo: 'PO/B2C27/26/11/000088',
+      tanggalSpoDmy: '20/11/2026',
+      tanggalSpoIso: '2026-11-20',
+      noPolisi: 'B1888KLM',
+      model: 'HONDA HR-V',
+      tahun: '',
+      kmUnit: '',
+      jasaList: [{ nama: 'JS-000737 JASA SERVICE STEERING RACK', qty: 1, hargaSatuan: 850000 }],
+      sparepartList: [
+        { nama: 'M88-SBNP002-0005 SEAL COVER VALVE', qty: 1, hargaSatuan: 185000 },
+        { nama: 'M88-SPRL018-COWL PANEL', qty: 1, hargaSatuan: 420000 },
+        { nama: 'M88-SPRH001-00 SHOCK ABSORBER RR LH', qty: 2, hargaSatuan: 650000 },
+      ],
+    },
+  });
+
+  assert.equal(resolved.nextInvoice.jasaList[0].nama, 'JASA SERVICE STEERING RACK');
+  assert.deepEqual(
+    resolved.nextInvoice.sparepartList.map((i) => i.nama),
+    ['SEAL COVER VALVE', 'COWL PANEL', 'SHOCK ABSORBER RR LH']
+  );
+});
+
+
 
