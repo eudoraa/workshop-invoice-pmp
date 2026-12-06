@@ -24,6 +24,8 @@ import {
 interface InvoiceFormPanelProps {
   data: InvoiceData;
   onChange: React.Dispatch<React.SetStateAction<InvoiceData>>;
+  editingInvoiceNo?: string | null;
+  onExitEditMode?: () => void;
 }
 
 const COMPACT_PRESET_LABELS: Record<ClientPresetId, string> = {
@@ -31,7 +33,12 @@ const COMPACT_PRESET_LABELS: Record<ClientPresetId, string> = {
   OLX: 'OLXMOBBI (PT SERASI MITRA MOBIL)',
 };
 
-export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({ data, onChange }) => {
+export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
+  data,
+  onChange,
+  editingInvoiceNo,
+  onExitEditMode,
+}) => {
   const totals = calculateInvoiceTotals(data);
 
   const handlePresetSelect = (presetId: ClientPresetId) => {
@@ -127,6 +134,28 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({ data, onChan
 
   return (
     <div className="space-y-5">
+      {editingInvoiceNo && (
+        <div
+          data-testid="invoice-edit-mode-banner"
+          className="px-4 py-2.5 rounded-xl bg-[#EAE0CF]/65 border border-[#547792]/40 flex items-center justify-between gap-3 text-xs text-[#213448]"
+        >
+          <span>
+            Mode Edit Arsip ·{' '}
+            <strong className="font-mono">{editingInvoiceNo}</strong>
+          </span>
+          {onExitEditMode && (
+            <button
+              type="button"
+              onClick={onExitEditMode}
+              data-testid="exit-edit-mode-btn"
+              className="text-[11px] font-semibold text-[#547792] hover:text-[#213448] underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Simpan sebagai Baru
+            </button>
+          )}
+        </div>
+      )}
+
       {/* SECTION 1 (TOP): Informasi Klien (Kepada Yth) */}
       <section className="bg-white rounded-xl border border-[#94B4C1]/40 p-5 shadow-sm">
         <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-[#EAE0CF]">

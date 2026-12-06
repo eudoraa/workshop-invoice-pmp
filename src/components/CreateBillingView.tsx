@@ -25,6 +25,7 @@ import {
 import { formatCurrencyComma } from '../utils/invoiceLogic';
 import {
   filterSavedInvoices,
+  filterUnbilledInvoices,
   getConfiguredSheetUrl,
   hasBillingStatus,
 } from '../utils/invoiceStorage';
@@ -70,17 +71,22 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
   const activeConfig = getConfiguredSheetUrl();
   const isConfigured = activeConfig.source !== 'none';
 
-  const filteredRecords = useMemo(
-    () => filterSavedInvoices(records, searchQuery, clientFilter),
-    [records, searchQuery, clientFilter]
+  const unbilledRecords = useMemo(
+    () => filterUnbilledInvoices(records),
+    [records]
   );
 
-  // Keep selectedIds synced with currently existing records
+  const filteredRecords = useMemo(
+    () => filterSavedInvoices(unbilledRecords, searchQuery, clientFilter),
+    [unbilledRecords, searchQuery, clientFilter]
+  );
+
+  // Keep selectedIds synced with currently unbilled records
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   const selectedRecords = useMemo(
-    () => records.filter((rec) => selectedIdSet.has(rec.id)),
-    [records, selectedIdSet]
+    () => unbilledRecords.filter((rec) => selectedIdSet.has(rec.id)),
+    [unbilledRecords, selectedIdSet]
   );
 
   const selectedTotalNominal = useMemo(
@@ -261,7 +267,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
           <button
             type="button"
             onClick={handleActivateSelectionMode}
-            disabled={!isConfigured || records.length === 0}
+            disabled={!isConfigured || unbilledRecords.length === 0}
             aria-pressed={isSelectionMode}
             data-testid="billing-start-select-btn"
             className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
@@ -293,10 +299,10 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
         {/* Table Header Strip */}
         <div className="px-5 py-3.5 border-b border-[#94B4C1]/30 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/70">
           <div className="flex items-center gap-2 text-xs text-[#547792]">
-            <span className="font-bold text-[#213448]">Daftar Invoice untuk Rekapan Tagihan</span>
+            <span className="font-bold text-[#213448]">Daftar Invoice Belum Direkap</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">
-              {filteredRecords.length} dari {records.length} dokumen
+              {filteredRecords.length} dari {unbilledRecords.length} dokumen
             </span>
           </div>
           <div className="text-xs text-[#547792]">
@@ -350,20 +356,28 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
             data-testid="billing-empty-state"
           >
             <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
-              <FileSpreadsheet className="w-6 h-6" />
+              {records.length > 0 && unbilledRecords.length === 0 ? (
+                <CheckCircle2 className="w-6 h-6 text-emerald-700" />
+              ) : (
+                <FileSpreadsheet className="w-6 h-6" />
+              )}
             </div>
             <h3 className="text-sm font-bold text-[#213448]">
               {records.length === 0
                 ? 'Belum Ada Invoice Tersimpan'
+                : unbilledRecords.length === 0
+                ? 'Semua invoice sudah direkap ke dalam tagihan.'
                 : 'Tidak Ada Invoice yang Sesuai Filter'}
             </h3>
             <p className="text-xs text-[#547792] mt-2 leading-relaxed">
               {records.length === 0
                 ? 'Simpan invoice melalui tombol "Download PDF Invoice" -> "Simpan & Download" agar muncul di daftar pembuatan tagihan.'
+                : unbilledRecords.length === 0
+                ? 'Seluruh dokumen yang sudah direkap tetap tersimpan lengkap beserta status tagihannya di halaman Arsip.'
                 : 'Coba ubah kata kunci pencarian atau pilih filter klien "Semua".'}
             </p>
             <div className="mt-5 flex items-center justify-center gap-2.5">
-              {records.length > 0 ? (
+              {unbilledRecords.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => {

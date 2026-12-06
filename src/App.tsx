@@ -147,10 +147,7 @@ export default function App() {
   const [isArchiveLoading, setIsArchiveLoading] = useState<boolean>(false);
   const [archiveError, setArchiveError] = useState<string>('');
   const [isSheetsSettingsModalOpen, setIsSheetsSettingsModalOpen] = useState<boolean>(false);
-  const [loadedArchiveBillingMeta, setLoadedArchiveBillingMeta] = useState<{
-    sourceId: string;
-    statusTagihan: string;
-  } | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<SavedInvoiceRecord | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
 
   // Auto-save templateStyle to localStorage
@@ -260,6 +257,9 @@ export default function App() {
       activePage,
     });
 
+    if (activePage === 'INVOICE' || plan.nextInvoice !== invoiceData) {
+      setEditingInvoice(null);
+    }
     setInvoiceData(plan.nextInvoice);
     setPkbData(plan.nextPkb);
     setToastMessage(plan.toastMessage);
@@ -269,7 +269,7 @@ export default function App() {
     if (activePage === 'INVOICE') {
       const freshInvoice = createInitialInvoiceData();
       setInvoiceData(freshInvoice);
-      setLoadedArchiveBillingMeta(null);
+      setEditingInvoice(null);
       try {
         localStorage.removeItem(INVOICE_STORAGE_KEY);
       } catch {
@@ -346,32 +346,34 @@ export default function App() {
     setIsSavingAndDownloading(true);
     setDownloadModalError('');
     try {
-      const currentNoInv = (invoiceData.noInv || '').trim();
-      const existingArchiveMatch = archivedInvoices.find(
-        (item) => item.id === currentNoInv || item.noInvoice === currentNoInv
-      );
+      const isEdit = editingInvoice !== null;
+      const existingId = isEdit ? editingInvoice.id : undefined;
       let preservedStatus = '-';
-      if (existingArchiveMatch && hasBillingStatus(existingArchiveMatch.statusTagihan)) {
-        preservedStatus = existingArchiveMatch.statusTagihan;
-      } else if (
-        loadedArchiveBillingMeta &&
-        loadedArchiveBillingMeta.sourceId === currentNoInv &&
-        hasBillingStatus(loadedArchiveBillingMeta.statusTagihan)
-      ) {
-        preservedStatus = loadedArchiveBillingMeta.statusTagihan;
+      if (isEdit) {
+        const latestMatch = archivedInvoices.find((item) => item.id === editingInvoice.id);
+        if (latestMatch && hasBillingStatus(latestMatch.statusTagihan)) {
+          preservedStatus = latestMatch.statusTagihan;
+        } else if (hasBillingStatus(editingInvoice.statusTagihan)) {
+          preservedStatus = editingInvoice.statusTagihan;
+        }
       }
 
-      const savedRecord = await saveInvoiceToCloud(
-        invoiceData,
-        templateStyle,
-        undefined,
-        preservedStatus
-      );
-      setArchivedInvoices((prev) => upsertSavedRecordLocally(prev, savedRecord));
+      const savedRecord = await saveInvoiceToCloud(invoiceData, templateStyle, {
+        isEdit,
+        existingId,
+        existingStatusTagihan: preservedStatus,
+      });
+      setArchivedInvoices((prev) => upsertSavedRecordLocally(prev, savedRecord, isEdit));
       setArchiveError('');
+      // Immediately reset editingInvoice to null so subsequent saves create a fresh record
+      setEditingInvoice(null);
       generateAndDownloadInvoicePdf(invoiceData, templateStyle);
       setIsDownloadConfirmOpen(false);
-      setToastMessage(`Invoice disimpan ke Arsip & mengunduh ${targetFilename}`);
+      setToastMessage(
+        isEdit
+          ? `Perubahan invoice disimpan ke Arsip & mengunduh ${targetFilename}`
+          : `Invoice baru disimpan ke Arsip & mengunduh ${targetFilename}`
+      );
     } catch (err: unknown) {
       const msg =
         err instanceof Error
@@ -387,18 +389,11 @@ export default function App() {
     const restored = parseSavedInvoicePayload(record);
     setInvoiceData(restored.invoiceData);
     setTemplateStyle(restored.templateType);
-    setLoadedArchiveBillingMeta(
-      hasBillingStatus(record.statusTagihan)
-        ? {
-            sourceId: (restored.invoiceData.noInv || record.id).trim(),
-            statusTagihan: record.statusTagihan,
-          }
-        : null
-    );
+    setEditingInvoice(record);
     setActivePage('INVOICE');
     setMobileTab('FORM');
     setToastMessage(
-      `Invoice ${restored.invoiceData.noInv || record.noInvoice} dimuat ke form.`
+      `Mode Edit: Invoice ${restored.invoiceData.noInv || record.noInvoice} dimuat ke form.`
     );
   };
 
@@ -485,7 +480,9 @@ export default function App() {
             </h2>
             {activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
               <span className="text-xs font-mono tabular-nums text-[#547792] truncate">
-                {archivedInvoices.length} dokumen tersimpan
+                {activePage === 'BILLING'
+                  ? `${archivedInvoices.filter((item) => !hasBillingStatus(item.statusTagihan)).length} belum direkap`
+                  : `${archivedInvoices.length} dokumen tersimpan`}
               </span>
             ) : (
               <span
@@ -656,7 +653,12 @@ export default function App() {
                   }`}
                 >
                   {activePage === 'INVOICE' ? (
-                    <InvoiceFormPanel data={invoiceData} onChange={setInvoiceData} />
+                    <InvoiceFormPanel
+                      data={invoiceData}
+                      onChange={setInvoiceData}
+                      editingInvoiceNo={editingInvoice ? editingInvoice.noInvoice : null}
+                      onExitEditMode={() => setEditingInvoice(null)}
+                    />
                   ) : (
                     <PkbFormPanel
                       data={pkbData}

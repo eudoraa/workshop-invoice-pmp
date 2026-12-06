@@ -144,36 +144,59 @@ export function hasBillingStatus(statusTagihan?: string | null): boolean {
 }
 
 /**
+ * Returns only invoices that have not been billed yet (empty or '-' statusTagihan).
+ */
+export function filterUnbilledInvoices(records: SavedInvoiceRecord[]): SavedInvoiceRecord[] {
+  return records.filter((rec) => !hasBillingStatus(rec.statusTagihan));
+}
+
+/**
+ * Generates a unique archive record ID right at save time for Mode Buat Baru.
+ */
+export function generateUniqueInvoiceRecordId(): string {
+  return `INV-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+}
+
+export interface BuildSavedInvoiceOptions {
+  nowIso?: string;
+  isEdit?: boolean;
+  existingId?: string;
+  existingStatusTagihan?: string;
+}
+
+/**
  * Builds the standardized record for Google Sheets storage.
- * Uses non-empty noInvoice (other than '-') as anti-duplicate ID key so re-saving
- * the same invoice number updates the existing row in Google Sheets, while preserving
- * any existing statusTagihan value.
+ * - Mode Buat Baru (isEdit = false): ALWAYS generates a fresh unique 'INV-...' ID.
+ * - Mode Edit (isEdit = true): retains existingId and preserves existing statusTagihan.
  */
 export function buildSavedInvoiceRecord(
   invoiceData: InvoiceData,
   templateType: TemplateStyle,
-  nowIso?: string,
-  existingStatusTagihan?: string
+  options: BuildSavedInvoiceOptions = {}
 ): SavedInvoiceRecord {
   const totals = calculateInvoiceTotals(invoiceData);
   const trimmedNoInv = (invoiceData.noInv || '').trim();
   const hasRealNoInv = trimmedNoInv.length > 0 && trimmedNoInv !== '-';
-  const id = hasRealNoInv
-    ? trimmedNoInv
-    : `DRAFT-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const isEdit = Boolean(options.isEdit);
+  const cleanExistingId = (options.existingId || '').trim();
+
+  const id =
+    isEdit && cleanExistingId
+      ? cleanExistingId
+      : generateUniqueInvoiceRecordId();
 
   const payload: SavedInvoicePayload = {
     invoiceData,
     templateType,
   };
 
-  const normalizedStatus = hasBillingStatus(existingStatusTagihan)
-    ? String(existingStatusTagihan).trim()
+  const normalizedStatus = hasBillingStatus(options.existingStatusTagihan)
+    ? String(options.existingStatusTagihan).trim()
     : '-';
 
   return {
     id,
-    savedAt: nowIso || new Date().toISOString(),
+    savedAt: options.nowIso || new Date().toISOString(),
     noInvoice: hasRealNoInv ? trimmedNoInv : '-',
     tanggalInvoice: (invoiceData.tglInv || '').trim() || '-',
     klien: (invoiceData.namaKlien || '').trim() || '-',
@@ -352,20 +375,31 @@ export function filterSavedInvoices(
 }
 
 /**
- * Upserts a record into an in-memory archive list by ID (matching anti-duplicate rule),
- * preserving existing statusTagihan if the incoming record does not specify one.
+ * Updates the in-memory archive list after saving:
+ * - When isEdit is false (Mode Buat Baru): ALWAYS prepends the new record without overwriting previous items.
+ * - When isEdit is true (Mode Edit): replaces ONLY the existing item matching record.id, preserving statusTagihan.
  */
 export function upsertSavedRecordLocally(
   existing: SavedInvoiceRecord[],
-  record: SavedInvoiceRecord
+  record: SavedInvoiceRecord,
+  isEdit: boolean = false
 ): SavedInvoiceRecord[] {
-  const prevMatch = existing.find((item) => item.id === record.id);
-  const mergedRecord: SavedInvoiceRecord =
-    !hasBillingStatus(record.statusTagihan) && prevMatch && hasBillingStatus(prevMatch.statusTagihan)
-      ? { ...record, statusTagihan: prevMatch.statusTagihan }
-      : record;
-  const filtered = existing.filter((item) => item.id !== mergedRecord.id);
-  return [mergedRecord, ...filtered];
+  if (!isEdit) {
+    return [record, ...existing];
+  }
+
+  let replaced = false;
+  const updated = existing.map((item) => {
+    if (item.id !== record.id) return item;
+    replaced = true;
+    const preservedStatus =
+      !hasBillingStatus(record.statusTagihan) && hasBillingStatus(item.statusTagihan)
+        ? item.statusTagihan
+        : record.statusTagihan;
+    return { ...record, statusTagihan: preservedStatus };
+  });
+
+  return replaced ? updated : [record, ...existing];
 }
 
 /**
@@ -436,23 +470,31 @@ export async function fetchSavedInvoices(customUrl?: string): Promise<SavedInvoi
   return normalizeCloudRecords(data);
 }
 
+export interface SaveInvoiceCloudOptions {
+  isEdit?: boolean;
+  existingId?: string;
+  existingStatusTagihan?: string;
+  customUrl?: string;
+}
+
 /**
- * Saves (or updates by noInvoice anti-duplicate key) an invoice record to Google Sheets Web App
- * using text/plain Content-Type to avoid CORS preflight failures in Google Apps Script.
+ * Saves an invoice record to Google Sheets Web App using text/plain Content-Type
+ * to avoid CORS preflight failures in Google Apps Script.
+ * Includes `isEdit: Boolean(isEdit)` in the POST body so Mode Buat Baru always appends
+ * a new row with a fresh unique ID and Mode Edit updates only the matching ID row.
  */
 export async function saveInvoiceToCloud(
   invoiceData: InvoiceData,
   templateType: TemplateStyle,
-  customUrl?: string,
-  existingStatusTagihan?: string
+  options: SaveInvoiceCloudOptions = {}
 ): Promise<SavedInvoiceRecord> {
-  const url = resolveActiveUrlOrThrow(customUrl);
-  const record = buildSavedInvoiceRecord(
-    invoiceData,
-    templateType,
-    undefined,
-    existingStatusTagihan
-  );
+  const isEdit = Boolean(options.isEdit);
+  const url = resolveActiveUrlOrThrow(options.customUrl);
+  const record = buildSavedInvoiceRecord(invoiceData, templateType, {
+    isEdit,
+    existingId: options.existingId,
+    existingStatusTagihan: options.existingStatusTagihan,
+  });
 
   const res = await fetch(url, {
     method: 'POST',
@@ -461,6 +503,7 @@ export async function saveInvoiceToCloud(
     },
     body: JSON.stringify({
       action: 'save',
+      isEdit,
       record,
     }),
   });
@@ -481,6 +524,8 @@ export async function saveInvoiceToCloud(
 
   return record;
 }
+
+export const saveInvoice = saveInvoiceToCloud;
 
 /**
  * Deletes an archived invoice record from Google Sheets Web App via CORS-safe text/plain POST.
@@ -595,25 +640,28 @@ function doPost(e) {
 
   if (body.action === 'save' && body.record) {
     var rec = body.record;
-    var data = sheet.getDataRange().getValues();
+    var isEditMode = Boolean(body.isEdit);
     var targetRow = -1;
-    var statusColIdx = headers.indexOf('statusTagihan');
-    for (var i = 1; i < data.length; i++) {
-      if (String(data[i][0]) === String(rec.id)) {
-        targetRow = i + 1;
-        if ((!rec.statusTagihan || rec.statusTagihan === '-') && statusColIdx >= 0 && data[i][statusColIdx]) {
-          rec.statusTagihan = data[i][statusColIdx];
+    if (isEditMode) {
+      var data = sheet.getDataRange().getValues();
+      var statusColIdx = headers.indexOf('statusTagihan');
+      for (var i = 1; i < data.length; i++) {
+        if (String(data[i][0]) === String(rec.id)) {
+          targetRow = i + 1;
+          if ((!rec.statusTagihan || rec.statusTagihan === '-') && statusColIdx >= 0 && data[i][statusColIdx]) {
+            rec.statusTagihan = data[i][statusColIdx];
+          }
+          break;
         }
-        break;
       }
     }
     var rowValues = headers.map(function (h) { return rec[h] !== undefined ? rec[h] : ''; });
-    if (targetRow > 0) {
+    if (isEditMode && targetRow > 0) {
       sheet.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
     } else {
       sheet.appendRow(rowValues);
     }
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, id: rec.id }))
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, id: rec.id, isEdit: isEditMode }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
