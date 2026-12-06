@@ -2,6 +2,11 @@ import { jsPDF } from 'jspdf';
 import { PMP_LOGO_BASE64 } from '../components/PmpMonogramLogo';
 import { SavedInvoiceRecord } from '../types/invoice';
 import { formatCurrencyComma } from './invoiceLogic';
+import {
+  getRecordDisplayModel,
+  getRecordDisplayNoSpo,
+  getRecordDisplayTanggalSpo,
+} from './invoiceStorage';
 
 export type BillingClientGroup = 'GOFLEET' | 'OLX' | 'MIXED';
 
@@ -106,6 +111,41 @@ export function calculateBillingGrandTotal(
   records: Pick<SavedInvoiceRecord, 'grandTotal'>[]
 ): number {
   return records.reduce((sum, item) => sum + Math.round(Number(item.grandTotal) || 0), 0);
+}
+
+export interface BillingPdfRowData {
+  no: string;
+  tanggal: string;
+  noSpo: string;
+  noInvoice: string;
+  jenisMobil: string;
+  noPolisi: string;
+  jumlahFormatted: string;
+}
+
+/**
+ * Builds the exact 7-column row data for the Rekapan Tagihan PDF table:
+ * - TANGGAL: uses Tanggal SPO (falling back to Tanggal Invoice if Tanggal SPO is empty)
+ * - NO. SPO: uses real client Nomor SPO (PO-... / PO/..., never SPK/...)
+ * - JENIS MOBIL: uppercase Model Kendaraan (with payloadJson fallback)
+ */
+export function buildBillingPdfRows(records: SavedInvoiceRecord[]): BillingPdfRowData[] {
+  return records.map((rec, index) => {
+    const tanggalSpo = getRecordDisplayTanggalSpo(rec);
+    const tanggalFallback = (rec.tanggalInvoice || '-').trim() || '-';
+    const realNoSpo = getRecordDisplayNoSpo(rec);
+    const realModel = getRecordDisplayModel(rec);
+
+    return {
+      no: String(index + 1),
+      tanggal: tanggalSpo || tanggalFallback,
+      noSpo: realNoSpo,
+      noInvoice: (rec.noInvoice || '-').trim() || '-',
+      jenisMobil: realModel.toUpperCase(),
+      noPolisi: ((rec.noPolisi || '-').trim() || '-').toUpperCase(),
+      jumlahFormatted: formatCurrencyComma(Math.round(Number(rec.grandTotal) || 0)),
+    };
+  });
 }
 
 export interface GenerateBillingPdfOptions {
@@ -216,18 +256,19 @@ export function generateAndDownloadBillingPdf(options: GenerateBillingPdfOptions
   const lineHeight = 3.6;
   const padY = 2.2;
   const padX = 1.6;
+  const pdfRows = buildBillingPdfRows(records);
 
-  records.forEach((rec, index) => {
+  pdfRows.forEach((row) => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
 
-    const noText = String(index + 1);
-    const tanggalText = (rec.tanggalInvoice || '-').trim() || '-';
-    const spoText = (rec.nomorSpo || '-').trim() || '-';
-    const invText = (rec.noInvoice || '-').trim() || '-';
-    const mobilText = ((rec.model || '-').trim() || '-').toUpperCase();
-    const nopolText = ((rec.noPolisi || '-').trim() || '-').toUpperCase();
-    const amountText = formatCurrencyComma(Math.round(Number(rec.grandTotal) || 0));
+    const noText = row.no;
+    const tanggalText = row.tanggal;
+    const spoText = row.noSpo;
+    const invText = row.noInvoice;
+    const mobilText = row.jenisMobil;
+    const nopolText = row.noPolisi;
+    const amountText = row.jumlahFormatted;
 
     const spoLines = doc.splitTextToSize(spoText, cols[2].width - padX * 2) as string[];
     const invLines = doc.splitTextToSize(invText, cols[3].width - padX * 2) as string[];

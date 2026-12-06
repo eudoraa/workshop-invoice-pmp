@@ -27,6 +27,9 @@ import {
   filterSavedInvoices,
   filterUnbilledInvoices,
   getConfiguredSheetUrl,
+  getRecordDisplayModel,
+  getRecordDisplayNoSpo,
+  getRecordDisplayTanggalSpo,
   hasBillingStatus,
 } from '../utils/invoiceStorage';
 
@@ -442,6 +445,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   {filteredRecords.map((record) => {
                     const isChecked = selectedIdSet.has(record.id);
                     const isBilled = hasBillingStatus(record.statusTagihan);
+                    const displayModel = getRecordDisplayModel(record);
+                    const displayNoSpo = getRecordDisplayNoSpo(record);
+                    const displayTanggalSpo = getRecordDisplayTanggalSpo(record);
 
                     return (
                       <tr
@@ -502,18 +508,34 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                           <div className="font-mono font-semibold text-[#213448] whitespace-nowrap">
                             {record.noPolisi}
                           </div>
-                          <div className="text-[11px] text-[#547792] truncate" title={record.model}>
-                            {record.model}
+                          <div
+                            className="text-[11px] text-[#547792] truncate"
+                            title={displayModel}
+                            data-testid={`billing-model-${record.id}`}
+                          >
+                            {displayModel}
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 align-middle max-w-[180px]">
-                          <span
-                            className="font-mono text-[11px] text-[#213448] block truncate"
-                            title={record.nomorSpo}
+                        <td
+                          className="py-3 px-3 align-middle max-w-[180px]"
+                          data-testid={`billing-spo-${record.id}`}
+                        >
+                          <div
+                            className="font-mono text-[11px] text-[#213448] truncate"
+                            title={displayNoSpo}
                           >
-                            {record.nomorSpo}
-                          </span>
+                            {displayNoSpo}
+                          </div>
+                          {displayTanggalSpo && (
+                            <div
+                              className="text-[10px] text-[#547792] truncate mt-0.5"
+                              title={`Tanggal SPO: ${displayTanggalSpo}`}
+                              data-testid={`billing-spo-date-${record.id}`}
+                            >
+                              {displayTanggalSpo}
+                            </div>
+                          )}
                         </td>
 
                         <td className="py-3 px-3 align-middle text-right font-mono text-xs tabular-nums font-bold text-[#213448] whitespace-nowrap">

@@ -198,3 +198,55 @@ test('billing status helpers format, apply locally, preserve on edit, and filter
     [rec2.id, 'INV-3']
   );
 });
+
+test('strictly separates No. SPO from No. SPK and recovers real PO, Model Kendaraan, and Tanggal SPO from payloadJson', () => {
+  const base = updateNoInvoice(createInitialInvoiceData('2026-11-17'), 'PMP20266975');
+  assert.equal(base.noSpk, 'SPK/PMP/GR/6975');
+
+  // Saving with empty nomorSpo must NEVER fall back to noSpk (SPK/PMP/GR/6975)
+  const recWithoutSpo = buildSavedInvoiceRecord(
+    { ...base, nomorSpo: '', model: 'TOYOTA CALYA 1.2 G', tanggalSpo: '12/11/2026' },
+    'newgen'
+  );
+  assert.equal(recWithoutSpo.noSpo, '-');
+  assert.equal(recWithoutSpo.nomorSpo, '-');
+  assert.equal(recWithoutSpo.modelKendaraan, 'TOYOTA CALYA 1.2 G');
+  assert.equal(recWithoutSpo.tanggalSpo, '12/11/2026');
+
+  // Legacy cloud record where top-level noSpo was polluted with SPK/... and model was '-'
+  const corruptedCloudRow = {
+    id: 'INV-LEGACY-1',
+    savedAt: '2026-11-17T10:00:00.000Z',
+    noInvoice: 'PMP20266975',
+    tanggalInvoice: '17/11/2026',
+    klien: 'SOLUSI MOBILITAS BANGSA',
+    presetId: 'GOFLEET',
+    noPolisi: 'B1415DOL',
+    model: '-',
+    noSpo: 'SPK/PMP/GR/6975',
+    nomorSpo: 'SPK/PMP/GR/6975',
+    tanggalSpo: '',
+    templateType: 'newgen',
+    subTotalJasa: 100000,
+    subTotalPart: 140000,
+    grandTotal: 240000,
+    statusTagihan: '-',
+    payloadJson: JSON.stringify({
+      templateType: 'newgen',
+      invoiceData: {
+        noInv: 'PMP20266975',
+        noSpk: 'SPK/PMP/GR/6975',
+        nomorSpo: 'PO-SMB-2611-010641',
+        tanggalSpo: '12/11/2026',
+        model: 'TOYOTA CALYA 1.2 G',
+      },
+    }),
+  };
+
+  const [normalized] = normalizeCloudRecords({ ok: true, data: [corruptedCloudRow] });
+  assert.equal(normalized.noSpo, 'PO-SMB-2611-010641');
+  assert.equal(normalized.nomorSpo, 'PO-SMB-2611-010641');
+  assert.equal(normalized.model, 'TOYOTA CALYA 1.2 G');
+  assert.equal(normalized.modelKendaraan, 'TOYOTA CALYA 1.2 G');
+  assert.equal(normalized.tanggalSpo, '12/11/2026');
+});

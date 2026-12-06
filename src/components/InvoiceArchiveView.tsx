@@ -22,6 +22,9 @@ import {
   filterSavedInvoices,
   getConfiguredSheetUrl,
   getLocalGoogleSheetUrl,
+  getRecordDisplayModel,
+  getRecordDisplayNoSpo,
+  getRecordDisplayTanggalSpo,
   hasBillingStatus,
   setLocalGoogleSheetUrl,
 } from '../utils/invoiceStorage';
@@ -398,6 +401,10 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                 <tbody className="divide-y divide-[#94B4C1]/25 text-xs">
                   {filteredRecords.map((record) => {
                     const isBilled = hasBillingStatus(record.statusTagihan);
+                    const displayModel = getRecordDisplayModel(record);
+                    const displayNoSpo = getRecordDisplayNoSpo(record);
+                    const displayTanggalSpo = getRecordDisplayTanggalSpo(record);
+
                     return (
                       <tr
                         key={record.id}
@@ -430,18 +437,34 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                           <div className="font-mono font-semibold text-[#213448] text-[11px] whitespace-nowrap">
                             {record.noPolisi}
                           </div>
-                          <div className="text-[10px] text-[#547792] truncate" title={record.model}>
-                            {record.model}
+                          <div
+                            className="text-[10px] text-[#547792] truncate"
+                            title={displayModel}
+                            data-testid={`archive-model-${record.id}`}
+                          >
+                            {displayModel}
                           </div>
                         </td>
 
-                        <td className="py-3 px-2 align-middle max-w-[110px]">
-                          <span
-                            className="font-mono text-[10px] text-[#213448] block truncate"
-                            title={record.nomorSpo}
+                        <td
+                          className="py-3 px-2 align-middle max-w-[115px]"
+                          data-testid={`archive-spo-${record.id}`}
+                        >
+                          <div
+                            className="font-mono text-[10px] text-[#213448] truncate"
+                            title={displayNoSpo}
                           >
-                            {record.nomorSpo}
-                          </span>
+                            {displayNoSpo}
+                          </div>
+                          {displayTanggalSpo && (
+                            <div
+                              className="text-[10px] text-[#547792] truncate mt-0.5"
+                              title={`Tanggal SPO: ${displayTanggalSpo}`}
+                              data-testid={`archive-spo-date-${record.id}`}
+                            >
+                              {displayTanggalSpo}
+                            </div>
+                          )}
                         </td>
 
                         <td className="py-3 px-2 align-middle text-right font-mono text-[11px] tabular-nums text-[#213448] whitespace-nowrap">

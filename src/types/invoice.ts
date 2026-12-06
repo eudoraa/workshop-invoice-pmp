@@ -39,6 +39,7 @@ export interface InvoiceData {
   model: string;
   tahun: string;
   nomorSpo: string;
+  tanggalSpo?: string;
   namaKlien: string;
   alamatBaris1: string;
   alamatBaris2: string;
@@ -99,7 +100,10 @@ export interface SavedInvoiceRecord {
   presetId: ClientPresetId;
   noPolisi: string;
   model: string;
+  modelKendaraan: string;
   nomorSpo: string;
+  noSpo: string;
+  tanggalSpo: string;
   templateType: TemplateStyle;
   subTotalJasa: number;
   subTotalPart: number;

@@ -273,6 +273,7 @@ export function createInitialInvoiceData(todayIso?: string): InvoiceData {
     model: '',
     tahun: extractYearFromInvoiceDate(formattedTglInv, defaultIso),
     nomorSpo: '',
+    tanggalSpo: '',
     namaKlien: preset.namaKlien,
     alamatBaris1: preset.alamatBaris1,
     alamatBaris2: preset.alamatBaris2,
@@ -611,6 +612,7 @@ export function resolveSpoToInvoiceAndPkb(params: {
   const nextInvoice: InvoiceData = {
     ...withPreset,
     nomorSpo: extracted.nomorSpo || withPreset.nomorSpo,
+    tanggalSpo: extracted.tanggalSpoDmy || withPreset.tanggalSpo || '',
     noPolisi: extracted.noPolisi || withPreset.noPolisi,
     model: extracted.model || withPreset.model,
     tahun: invoiceYear,

@@ -165,9 +165,167 @@ export interface BuildSavedInvoiceOptions {
 }
 
 /**
+ * Returns true if the given string looks like an internal workshop SPK code (e.g., "SPK/PMP/GR/6975").
+ */
+export function isSpkCode(value?: unknown): boolean {
+  return /^SPK\//i.test(String(value ?? '').trim());
+}
+
+function cleanNonDashText(value: unknown): string {
+  const str = String(value ?? '').trim();
+  if (!str || str === '-') return '';
+  return str;
+}
+
+/**
+ * Extracts the inner invoiceData object (or root object) from payloadJson safely.
+ */
+export function extractPayloadInvoiceObject(
+  payloadJson?: string | null
+): Record<string, unknown> | null {
+  if (!payloadJson || typeof payloadJson !== 'string') return null;
+  const trimmed = payloadJson.trim();
+  if (!trimmed || trimmed === '{}') return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const obj = parsed as Record<string, unknown>;
+    if (obj.invoiceData && typeof obj.invoiceData === 'object') {
+      return obj.invoiceData as Record<string, unknown>;
+    }
+    return obj;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves the authentic client Nomor SPO (e.g. PO-SMB-... or PO/B2C...) from a record/source object
+ * and falls back to payloadJson if the top-level field is missing, '-', or erroneously holds an 'SPK/...' value.
+ * NEVER returns a value from noSpk or starting with 'SPK/'.
+ */
+export function resolveRealNoSpo(
+  source: Record<string, unknown>,
+  payloadObj?: Record<string, unknown> | null
+): string {
+  const spoKeys = ['noSpo', 'nomorSpo', 'spoNumber', 'noPo'] as const;
+
+  for (const key of spoKeys) {
+    const val = cleanNonDashText(source[key]);
+    if (val && !isSpkCode(val)) {
+      return val;
+    }
+  }
+
+  const payload =
+    payloadObj !== undefined
+      ? payloadObj
+      : extractPayloadInvoiceObject(
+          typeof source.payloadJson === 'string' ? source.payloadJson : null
+        );
+
+  if (payload) {
+    for (const key of spoKeys) {
+      const val = cleanNonDashText(payload[key]);
+      if (val && !isSpkCode(val)) {
+        return val;
+      }
+    }
+    // Last-resort check: scan string values in payload for an explicit PO-... or PO/... token
+    for (const [k, rawVal] of Object.entries(payload)) {
+      if (/spk/i.test(k)) continue;
+      if (typeof rawVal === 'string') {
+        const match = rawVal.trim().match(/\b(PO[-/][A-Z0-9/-]+)\b/i);
+        if (match && !isSpkCode(match[1])) {
+          return match[1].toUpperCase();
+        }
+      }
+    }
+  }
+
+  return '-';
+}
+
+/**
+ * Resolves the vehicle model (Model Kendaraan) from top-level fields with fallback to payloadJson.
+ */
+export function resolveRealModelKendaraan(
+  source: Record<string, unknown>,
+  payloadObj?: Record<string, unknown> | null
+): string {
+  const modelKeys = ['modelKendaraan', 'model', 'jenisMobil', 'typeModel'] as const;
+
+  for (const key of modelKeys) {
+    const val = cleanNonDashText(source[key]);
+    if (val) return val;
+  }
+
+  const payload =
+    payloadObj !== undefined
+      ? payloadObj
+      : extractPayloadInvoiceObject(
+          typeof source.payloadJson === 'string' ? source.payloadJson : null
+        );
+
+  if (payload) {
+    for (const key of modelKeys) {
+      const val = cleanNonDashText(payload[key]);
+      if (val) return val;
+    }
+  }
+
+  return '-';
+}
+
+/**
+ * Resolves Tanggal SPO from top-level fields with fallback to payloadJson.
+ * Returns '' if not present.
+ */
+export function resolveRealTanggalSpo(
+  source: Record<string, unknown>,
+  payloadObj?: Record<string, unknown> | null
+): string {
+  const dateKeys = ['tanggalSpo', 'tglSpo', 'tanggalSpoDmy', 'spoDate'] as const;
+
+  for (const key of dateKeys) {
+    const val = cleanNonDashText(source[key]);
+    if (val) return val;
+  }
+
+  const payload =
+    payloadObj !== undefined
+      ? payloadObj
+      : extractPayloadInvoiceObject(
+          typeof source.payloadJson === 'string' ? source.payloadJson : null
+        );
+
+  if (payload) {
+    for (const key of dateKeys) {
+      const val = cleanNonDashText(payload[key]);
+      if (val) return val;
+    }
+  }
+
+  return '';
+}
+
+export function getRecordDisplayNoSpo(record: SavedInvoiceRecord): string {
+  return resolveRealNoSpo(record as unknown as Record<string, unknown>);
+}
+
+export function getRecordDisplayModel(record: SavedInvoiceRecord): string {
+  return resolveRealModelKendaraan(record as unknown as Record<string, unknown>);
+}
+
+export function getRecordDisplayTanggalSpo(record: SavedInvoiceRecord): string {
+  return resolveRealTanggalSpo(record as unknown as Record<string, unknown>);
+}
+
+/**
  * Builds the standardized record for Google Sheets storage.
  * - Mode Buat Baru (isEdit = false): ALWAYS generates a fresh unique 'INV-...' ID.
  * - Mode Edit (isEdit = true): retains existingId and preserves existing statusTagihan.
+ * - Strictly maps noSpo / nomorSpo from client Nomor SPO (NEVER from noSpk / 'SPK/...').
  */
 export function buildSavedInvoiceRecord(
   invoiceData: InvoiceData,
@@ -194,6 +352,11 @@ export function buildSavedInvoiceRecord(
     ? String(options.existingStatusTagihan).trim()
     : '-';
 
+  const invoiceObj = invoiceData as unknown as Record<string, unknown>;
+  const realNoSpo = resolveRealNoSpo(invoiceObj, invoiceObj);
+  const realModel = resolveRealModelKendaraan(invoiceObj, invoiceObj);
+  const realTanggalSpo = resolveRealTanggalSpo(invoiceObj, invoiceObj);
+
   return {
     id,
     savedAt: options.nowIso || new Date().toISOString(),
@@ -202,8 +365,11 @@ export function buildSavedInvoiceRecord(
     klien: (invoiceData.namaKlien || '').trim() || '-',
     presetId: invoiceData.presetId,
     noPolisi: (invoiceData.noPolisi || '').trim() || '-',
-    model: (invoiceData.model || '').trim() || '-',
-    nomorSpo: (invoiceData.nomorSpo || '').trim() || '-',
+    model: realModel,
+    modelKendaraan: realModel,
+    nomorSpo: realNoSpo,
+    noSpo: realNoSpo,
+    tanggalSpo: realTanggalSpo,
     templateType,
     subTotalJasa: totals.subTotalJasa,
     subTotalPart: totals.subTotalSparepart,
@@ -245,6 +411,10 @@ export function parseSavedInvoicePayload(record: SavedInvoiceRecord): {
     }
   }
 
+  const resolvedNoSpo = getRecordDisplayNoSpo(record);
+  const resolvedModel = getRecordDisplayModel(record);
+  const resolvedTanggalSpo = getRecordDisplayTanggalSpo(record);
+
   const merged: InvoiceData = {
     ...initial,
     presetId: record.presetId || initial.presetId,
@@ -252,12 +422,23 @@ export function parseSavedInvoicePayload(record: SavedInvoiceRecord): {
     tglInv: record.tanggalInvoice && record.tanggalInvoice !== '-' ? record.tanggalInvoice : initial.tglInv,
     namaKlien: record.klien && record.klien !== '-' ? record.klien : initial.namaKlien,
     noPolisi: record.noPolisi && record.noPolisi !== '-' ? record.noPolisi : '',
-    model: record.model && record.model !== '-' ? record.model : '',
-    nomorSpo: record.nomorSpo && record.nomorSpo !== '-' ? record.nomorSpo : '',
+    model: resolvedModel !== '-' ? resolvedModel : '',
+    nomorSpo: resolvedNoSpo !== '-' ? resolvedNoSpo : '',
+    tanggalSpo: resolvedTanggalSpo,
     ...parsedInvoice,
     jasaList: Array.isArray(parsedInvoice.jasaList) ? parsedInvoice.jasaList : [],
     sparepartList: Array.isArray(parsedInvoice.sparepartList) ? parsedInvoice.sparepartList : [],
   };
+
+  if (isSpkCode(merged.nomorSpo)) {
+    merged.nomorSpo = resolvedNoSpo !== '-' ? resolvedNoSpo : '';
+  }
+  if (!merged.model && resolvedModel !== '-') {
+    merged.model = resolvedModel;
+  }
+  if (!merged.tanggalSpo && resolvedTanggalSpo) {
+    merged.tanggalSpo = resolvedTanggalSpo;
+  }
 
   merged.noSpk = resolveDisplaySpk(merged.noSpk, merged.noInv);
 
@@ -317,6 +498,11 @@ export function normalizeCloudRecords(rawResponse: unknown): SavedInvoiceRecord[
         ? JSON.stringify(item.payloadJson)
         : '';
 
+    const payloadObj = extractPayloadInvoiceObject(payloadJson);
+    const resolvedNoSpo = resolveRealNoSpo(item, payloadObj);
+    const resolvedModel = resolveRealModelKendaraan(item, payloadObj);
+    const resolvedTanggalSpo = resolveRealTanggalSpo(item, payloadObj);
+
     normalized.push({
       id,
       savedAt: String(item.savedAt ?? item.updatedAt ?? item.createdAt ?? '').trim(),
@@ -325,8 +511,11 @@ export function normalizeCloudRecords(rawResponse: unknown): SavedInvoiceRecord[
       klien,
       presetId: inferPresetId(item.presetId, klien),
       noPolisi: String(item.noPolisi ?? '-').trim() || '-',
-      model: String(item.model ?? '-').trim() || '-',
-      nomorSpo: String(item.nomorSpo ?? item.noSpo ?? '-').trim() || '-',
+      model: resolvedModel,
+      modelKendaraan: resolvedModel,
+      nomorSpo: resolvedNoSpo,
+      noSpo: resolvedNoSpo,
+      tanggalSpo: resolvedTanggalSpo,
       templateType: parseTemplateStyle(
         typeof item.templateType === 'string' ? item.templateType : null
       ),
@@ -350,7 +539,7 @@ export function normalizeCloudRecords(rawResponse: unknown): SavedInvoiceRecord[
 }
 
 /**
- * Filters saved invoices by client preset and search query across No. Invoice, No. Polisi, Model, and No. SPO.
+ * Filters saved invoices by client preset and search query across No. Invoice, No. Polisi, Model, No. SPO, and Tanggal SPO.
  */
 export function filterSavedInvoices(
   records: SavedInvoiceRecord[],
@@ -364,11 +553,15 @@ export function filterSavedInvoices(
       return false;
     }
     if (!q) return true;
+    const displayNoSpo = getRecordDisplayNoSpo(rec);
+    const displayModel = getRecordDisplayModel(rec);
+    const displayTanggalSpo = getRecordDisplayTanggalSpo(rec);
     return (
       rec.noInvoice.toLowerCase().includes(q) ||
       rec.noPolisi.toLowerCase().includes(q) ||
-      rec.model.toLowerCase().includes(q) ||
-      rec.nomorSpo.toLowerCase().includes(q) ||
+      displayModel.toLowerCase().includes(q) ||
+      displayNoSpo.toLowerCase().includes(q) ||
+      displayTanggalSpo.toLowerCase().includes(q) ||
       rec.klien.toLowerCase().includes(q)
     );
   });
@@ -698,7 +891,7 @@ function doPost(e) {
 }
 
 function getHeaders_() {
-  return ['id','savedAt','noInvoice','tanggalInvoice','klien','presetId','noPolisi','model','nomorSpo','templateType','subTotalJasa','subTotalPart','grandTotal','statusTagihan','payloadJson'];
+  return ['id','savedAt','noInvoice','tanggalInvoice','klien','presetId','noPolisi','model','modelKendaraan','nomorSpo','noSpo','tanggalSpo','templateType','subTotalJasa','subTotalPart','grandTotal','statusTagihan','payloadJson'];
 }
 
 function ensureHeaders_(sheet) {

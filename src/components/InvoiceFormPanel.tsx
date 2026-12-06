@@ -427,6 +427,25 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
               className={inputClass}
             />
           </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="input-tanggal-spo"
+              className="block text-xs font-semibold text-[#213448] mb-1"
+            >
+              Tanggal SPO
+            </label>
+            <input
+              id="input-tanggal-spo"
+              type="text"
+              value={data.tanggalSpo || ''}
+              onChange={(e) =>
+                onChange((prev) => ({ ...prev, tanggalSpo: e.target.value }))
+              }
+              placeholder="Contoh: 12/11/2026 (terisi otomatis dari Ekstrak SPO)"
+              className={inputClass}
+            />
+          </div>
         </div>
       </section>
 

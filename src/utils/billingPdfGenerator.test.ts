@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildBillingPdfRows,
   calculateBillingGrandTotal,
   formatIndonesianDate,
   getBillingDocumentTitle,
@@ -8,6 +9,7 @@ import {
   resolveBillingClientGroup,
   sanitizeTagihanNumber,
 } from './billingPdfGenerator';
+import { SavedInvoiceRecord } from '../types/invoice';
 
 test('sanitizeTagihanNumber strips leading hashes and whitespace', () => {
   assert.equal(sanitizeTagihanNumber('94'), '94');
@@ -54,4 +56,46 @@ test('calculateBillingGrandTotal sums selected invoice totals accurately', () =>
     1465000
   );
   assert.equal(calculateBillingGrandTotal([]), 0);
+});
+
+test('buildBillingPdfRows uses Tanggal SPO, authentic PO No. SPO (never SPK/...), and uppercase Model Kendaraan', () => {
+  const sampleRecord: SavedInvoiceRecord = {
+    id: 'INV-123',
+    savedAt: '2026-11-17T08:00:00.000Z',
+    noInvoice: 'PMP20266975',
+    tanggalInvoice: '17 November 2026',
+    klien: 'SOLUSI MOBILITAS BANGSA',
+    presetId: 'GOFLEET',
+    noPolisi: 'b1415dol',
+    model: '-',
+    modelKendaraan: '-',
+    nomorSpo: 'SPK/PMP/GR/6975',
+    noSpo: 'SPK/PMP/GR/6975',
+    tanggalSpo: '',
+    templateType: 'newgen',
+    subTotalJasa: 100000,
+    subTotalPart: 140000,
+    grandTotal: 240000,
+    statusTagihan: '-',
+    payloadJson: JSON.stringify({
+      templateType: 'newgen',
+      invoiceData: {
+        noInv: 'PMP20266975',
+        noSpk: 'SPK/PMP/GR/6975',
+        nomorSpo: 'PO-SMB-2611-010641',
+        tanggalSpo: '12/11/2026',
+        model: 'toyota calya 1.2 g',
+      },
+    }),
+  };
+
+  const rows = buildBillingPdfRows([sampleRecord]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].no, '1');
+  assert.equal(rows[0].tanggal, '12/11/2026');
+  assert.equal(rows[0].noSpo, 'PO-SMB-2611-010641');
+  assert.equal(rows[0].noInvoice, 'PMP20266975');
+  assert.equal(rows[0].jenisMobil, 'TOYOTA CALYA 1.2 G');
+  assert.equal(rows[0].noPolisi, 'B1415DOL');
+  assert.equal(rows[0].jumlahFormatted, '240,000');
 });
