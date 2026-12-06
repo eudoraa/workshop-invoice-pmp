@@ -1,6 +1,6 @@
 export type ClientPresetId = 'GOFLEET' | 'OLX';
 
-export type ActivePage = 'INVOICE' | 'PKB';
+export type ActivePage = 'INVOICE' | 'PKB' | 'ARCHIVE';
 
 export type TemplateStyle = 'default' | 'newgen';
 
@@ -84,3 +84,26 @@ export interface SpoExtractionResult {
   jasaList: SpoExtractedItem[];
   sparepartList: SpoExtractedItem[];
 }
+
+export interface SavedInvoicePayload {
+  invoiceData: InvoiceData;
+  templateType: TemplateStyle;
+}
+
+export interface SavedInvoiceRecord {
+  id: string;
+  savedAt: string;
+  noInvoice: string;
+  tanggalInvoice: string;
+  klien: string;
+  presetId: ClientPresetId;
+  noPolisi: string;
+  model: string;
+  nomorSpo: string;
+  templateType: TemplateStyle;
+  subTotalJasa: number;
+  subTotalPart: number;
+  grandTotal: number;
+  payloadJson: string;
+}
+

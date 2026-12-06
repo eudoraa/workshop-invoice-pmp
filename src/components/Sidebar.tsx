@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Archive,
   Calculator,
   ClipboardList,
   FileText,
@@ -21,6 +22,7 @@ interface SidebarProps {
   onToggleCalculatorDesktop: () => void;
   onOpenCalculatorMobile: () => void;
   activeClientName: string;
+  archivedCount: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -34,6 +36,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCalculatorDesktop,
   onOpenCalculatorMobile,
   activeClientName,
+  archivedCount,
 }) => {
   const renderSidebarContent = (expanded: boolean, isMobile: boolean) => (
     <>
@@ -176,6 +179,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <Calculator className="w-4 h-4 shrink-0" />
               {expanded && <span className="truncate">Kalkulator</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSelectPage('ARCHIVE');
+                if (isMobile) onCloseMobileDrawer();
+              }}
+              title={expanded ? 'Arsip' : `Arsip (${archivedCount})`}
+              aria-label="Arsip"
+              aria-current={activePage === 'ARCHIVE' ? 'page' : undefined}
+              data-testid={isMobile ? 'mobile-sidebar-arsip' : 'sidebar-arsip'}
+              className={`relative w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+                expanded ? 'justify-between gap-2 px-3 py-2.5' : 'justify-center p-2.5'
+              } ${
+                activePage === 'ARCHIVE'
+                  ? 'bg-[#547792] text-white shadow-xs'
+                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Archive className="w-4 h-4 shrink-0" />
+                {expanded && <span className="truncate">Arsip</span>}
+              </span>
+              {expanded ? (
+                <span
+                  data-testid={isMobile ? 'mobile-sidebar-arsip-count' : 'sidebar-arsip-count'}
+                  className={`px-2 py-0.5 text-[11px] font-mono tabular-nums rounded-md shrink-0 ${
+                    activePage === 'ARCHIVE'
+                      ? 'bg-[#213448]/60 text-[#EAE0CF]'
+                      : 'bg-[#182736] text-[#94B4C1]'
+                  }`}
+                >
+                  {archivedCount}
+                </span>
+              ) : (
+                archivedCount > 0 && (
+                  <span
+                    className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#EAE0CF] text-[#213448] text-[9px] font-mono font-bold tabular-nums flex items-center justify-center"
+                    aria-hidden="true"
+                  >
+                    {archivedCount > 99 ? '99+' : archivedCount}
+                  </span>
+                )
+              )}
             </button>
           </div>
         </nav>

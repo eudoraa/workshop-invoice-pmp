@@ -3,17 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
+  CloudUpload,
   Download,
   FileSearch,
+  FileText,
   LayoutTemplate,
+  Loader2,
   PanelLeft,
   Printer,
   RotateCcw,
+  X,
 } from 'lucide-react';
 import { FloatingCalculator } from './components/FloatingCalculator';
+import { InvoiceArchiveView } from './components/InvoiceArchiveView';
 import { InvoiceFormPanel } from './components/InvoiceFormPanel';
 import { InvoicePaperPreview } from './components/InvoicePaperPreview';
 import { PkbFormPanel } from './components/PkbFormPanel';
@@ -28,13 +34,16 @@ import {
   ActivePage,
   InvoiceData,
   PkbData,
+  SavedInvoiceRecord,
   SpoExtractionResult,
   TemplateStyle,
 } from './types/invoice';
 import {
+  calculateInvoiceTotals,
   createInitialInvoiceData,
   createInitialPkbData,
   extractYearFromInvoiceDate,
+  formatCurrencyComma,
   getPrintDocumentTitle,
   getTargetPdfFilename,
   getTargetPkbFilename,
@@ -45,6 +54,14 @@ import {
   syncInvoiceYearFromDate,
   syncPkbNoFromInvoice,
 } from './utils/invoiceLogic';
+import {
+  deleteInvoiceFromCloud,
+  fetchSavedInvoices,
+  getConfiguredSheetUrl,
+  parseSavedInvoicePayload,
+  saveInvoiceToCloud,
+  upsertSavedRecordLocally,
+} from './utils/invoiceStorage';
 import { generateAndDownloadInvoicePdf } from './utils/pdfGenerator';
 import { generatePkbPdf } from './utils/pkbPdfGenerator';
 
@@ -119,6 +136,13 @@ export default function App() {
   const [pkbData, setPkbData] = useState<PkbData>(() => loadSavedPkbData());
   const [isSpoModalOpen, setIsSpoModalOpen] = useState<boolean>(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false);
+  const [isDownloadConfirmOpen, setIsDownloadConfirmOpen] = useState<boolean>(false);
+  const [isSavingAndDownloading, setIsSavingAndDownloading] = useState<boolean>(false);
+  const [downloadModalError, setDownloadModalError] = useState<string>('');
+  const [archivedInvoices, setArchivedInvoices] = useState<SavedInvoiceRecord[]>([]);
+  const [isArchiveLoading, setIsArchiveLoading] = useState<boolean>(false);
+  const [archiveError, setArchiveError] = useState<string>('');
+  const [isSheetsSettingsModalOpen, setIsSheetsSettingsModalOpen] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>('');
 
   // Auto-save templateStyle to localStorage
@@ -167,10 +191,58 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
+  // Cloud archive fetch helper
+  const refreshArchive = useCallback(async (overrideUrl?: string) => {
+    const activeUrl = (overrideUrl ?? getConfiguredSheetUrl().url).trim();
+    if (!activeUrl) {
+      setArchivedInvoices([]);
+      setArchiveError('');
+      return;
+    }
+    setIsArchiveLoading(true);
+    setArchiveError('');
+    try {
+      const list = await fetchSavedInvoices(activeUrl);
+      setArchivedInvoices(list);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Gagal memuat Arsip Invoice dari Google Sheets.';
+      setArchiveError(msg);
+      throw err;
+    } finally {
+      setIsArchiveLoading(false);
+    }
+  }, []);
+
+  // Load saved invoice count & archive on initial mount if Google Sheets URL is configured
+  useEffect(() => {
+    if (getConfiguredSheetUrl().url) {
+      refreshArchive().catch(() => {
+        // Error state is stored in archiveError
+      });
+    }
+  }, [refreshArchive]);
+
+  // Refresh archive automatically when entering Arsip page if configured
+  useEffect(() => {
+    if (activePage === 'ARCHIVE' && getConfiguredSheetUrl().url) {
+      refreshArchive().catch(() => {
+        // Error state is stored in archiveError
+      });
+    }
+  }, [activePage, refreshArchive]);
+
+  const invoiceTotals = useMemo(
+    () => calculateInvoiceTotals(invoiceData),
+    [invoiceData]
+  );
+
   const targetFilename =
-    activePage === 'INVOICE'
-      ? getTargetPdfFilename(invoiceData.noInv, invoiceData.noPolisi)
-      : getTargetPkbFilename(pkbData.noPkb, pkbData.noPolisi);
+    activePage === 'PKB'
+      ? getTargetPkbFilename(pkbData.noPkb, pkbData.noPolisi)
+      : getTargetPdfFilename(invoiceData.noInv, invoiceData.noPolisi);
 
   const handleApplySpoExtraction = (extracted: SpoExtractionResult) => {
     const plan = resolveSpoToInvoiceAndPkb({
@@ -229,7 +301,11 @@ export default function App() {
   // Intercept Cmd + P (macOS) & Ctrl + P (Windows/Linux) to run unified print flow
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'p') {
+      if (
+        activePage !== 'ARCHIVE' &&
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'p'
+      ) {
         e.preventDefault();
         handlePrint();
       }
@@ -237,15 +313,61 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handlePrint]);
+  }, [activePage, handlePrint]);
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdfClick = () => {
     if (activePage === 'INVOICE') {
-      generateAndDownloadInvoicePdf(invoiceData, templateStyle);
-    } else {
-      generatePkbPdf(pkbData, templateStyle);
+      setDownloadModalError('');
+      setIsDownloadConfirmOpen(true);
+      return;
     }
+    generatePkbPdf(pkbData, templateStyle);
     setToastMessage(`Mengunduh ${targetFilename}`);
+  };
+
+  const handleDownloadOnly = () => {
+    generateAndDownloadInvoicePdf(invoiceData, templateStyle);
+    setIsDownloadConfirmOpen(false);
+    setDownloadModalError('');
+    setToastMessage(`Mengunduh ${targetFilename}`);
+  };
+
+  const handleSaveAndDownload = async () => {
+    setIsSavingAndDownloading(true);
+    setDownloadModalError('');
+    try {
+      const savedRecord = await saveInvoiceToCloud(invoiceData, templateStyle);
+      setArchivedInvoices((prev) => upsertSavedRecordLocally(prev, savedRecord));
+      setArchiveError('');
+      generateAndDownloadInvoicePdf(invoiceData, templateStyle);
+      setIsDownloadConfirmOpen(false);
+      setToastMessage(`Invoice disimpan ke Arsip & mengunduh ${targetFilename}`);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan invoice ke Google Sheets.';
+      setDownloadModalError(msg);
+    } finally {
+      setIsSavingAndDownloading(false);
+    }
+  };
+
+  const handleOpenArchivedInvoice = (record: SavedInvoiceRecord) => {
+    const restored = parseSavedInvoicePayload(record);
+    setInvoiceData(restored.invoiceData);
+    setTemplateStyle(restored.templateType);
+    setActivePage('INVOICE');
+    setMobileTab('FORM');
+    setToastMessage(
+      `Invoice ${restored.invoiceData.noInv || record.noInvoice} dimuat ke form.`
+    );
+  };
+
+  const handleDeleteArchivedInvoice = async (record: SavedInvoiceRecord) => {
+    await deleteInvoiceFromCloud(record.id);
+    setArchivedInvoices((prev) => prev.filter((item) => item.id !== record.id));
+    setToastMessage(`Invoice ${record.noInvoice} dihapus dari Arsip.`);
   };
 
   const handleToggleCalculatorDesktop = () => {
@@ -288,6 +410,7 @@ export default function App() {
         onToggleCalculatorDesktop={handleToggleCalculatorDesktop}
         onOpenCalculatorMobile={handleOpenCalculatorMobile}
         activeClientName={invoiceData.namaKlien}
+        archivedCount={archivedInvoices.length}
       />
 
       {/* Kolom Kanan: Area Kerja Utama */}
@@ -308,74 +431,96 @@ export default function App() {
             <h2 className="text-base font-bold text-[#213448] whitespace-nowrap">
               {activePage === 'INVOICE'
                 ? 'Buat Invoice'
-                : 'Buat PKB (Perintah Kerja Bengkel)'}
+                : activePage === 'PKB'
+                ? 'Buat PKB (Perintah Kerja Bengkel)'
+                : 'Arsip Invoice'}
             </h2>
-            <span
-              className="text-xs font-mono bg-[#EAE0CF]/50 text-[#213448] px-2.5 py-1 rounded-md border border-[#94B4C1]/30 truncate"
-              data-testid="topbar-target-filename"
-              title={targetFilename}
-            >
-              {targetFilename}
-            </span>
+            {activePage === 'ARCHIVE' ? (
+              <span className="text-xs font-mono tabular-nums text-[#547792] truncate">
+                {archivedInvoices.length} dokumen tersimpan
+              </span>
+            ) : (
+              <span
+                className="text-xs font-mono bg-[#EAE0CF]/50 text-[#213448] px-2.5 py-1 rounded-md border border-[#94B4C1]/30 truncate"
+                data-testid="topbar-target-filename"
+                title={targetFilename}
+              >
+                {targetFilename}
+              </span>
+            )}
           </div>
 
           {/* Tombol Aksi + Pemilih Template di Kanan Atas */}
-          <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto">
-            <button
-              type="button"
-              onClick={() => setIsSpoModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#EAE0CF] bg-[#213448] hover:bg-[#547792] hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <FileSearch className="w-3.5 h-3.5" />
-              <span>Ekstrak SPO</span>
-            </button>
-
-            {/* Pemilih Template Desain (Default vs New Gen) tepat di sebelah Reset Form */}
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-[#94B4C1] hover:bg-[#EAE0CF]/30 rounded-lg transition-colors shrink-0">
-              <LayoutTemplate className="w-3.5 h-3.5 text-[#547792] shrink-0" />
-              <select
-                aria-label="Template Desain"
-                data-testid="template-style-select"
-                value={templateStyle}
-                onChange={(e) => setTemplateStyle(parseTemplateStyle(e.target.value))}
-                className="text-xs font-semibold text-[#213448] bg-transparent focus:outline-none cursor-pointer pr-0.5"
+          {activePage === 'ARCHIVE' ? (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActivePage('INVOICE')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <option value="default">Default</option>
-                <option value="newgen">New Gen</option>
-              </select>
+                <FileText className="w-3.5 h-3.5" />
+                <span>Buat Invoice</span>
+              </button>
             </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto">
+              <button
+                type="button"
+                onClick={() => setIsSpoModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#EAE0CF] bg-[#213448] hover:bg-[#547792] hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileSearch className="w-3.5 h-3.5" />
+                <span>Ekstrak SPO</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setIsResetConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#94B4C1] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Form</span>
-            </button>
+              {/* Pemilih Template Desain (Default vs New Gen) tepat di sebelah Reset Form */}
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-[#94B4C1] hover:bg-[#EAE0CF]/30 rounded-lg transition-colors shrink-0">
+                <LayoutTemplate className="w-3.5 h-3.5 text-[#547792] shrink-0" />
+                <select
+                  aria-label="Template Desain"
+                  data-testid="template-style-select"
+                  value={templateStyle}
+                  onChange={(e) => setTemplateStyle(parseTemplateStyle(e.target.value))}
+                  className="text-xs font-semibold text-[#213448] bg-transparent focus:outline-none cursor-pointer pr-0.5"
+                >
+                  <option value="default">Default</option>
+                  <option value="newgen">New Gen</option>
+                </select>
+              </div>
 
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#94B4C1] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Cetak Printer</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setIsResetConfirmOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#94B4C1] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Form</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>
-                {activePage === 'INVOICE'
-                  ? 'Download PDF Invoice'
-                  : 'Download PDF PKB'}
-              </span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#94B4C1] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Cetak Printer</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadPdfClick}
+                data-testid="topbar-download-pdf-btn"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>
+                  {activePage === 'INVOICE'
+                    ? 'Download PDF Invoice'
+                    : 'Download PDF PKB'}
+                </span>
+              </button>
+            </div>
+          )}
         </header>
 
         {/* Notification Toast */}
@@ -390,96 +535,113 @@ export default function App() {
           </div>
         )}
 
-        {/* Workspace (Grid 2 Panel: Panel Kiri Form Input & Panel Kanan Live Preview Kertas A4) */}
+        {/* Workspace */}
         <main className="flex-1 p-5 lg:p-6">
-          {/* Tab Switcher Mobile (Form Input / Preview A4) */}
-          <div
-            className="no-print xl:hidden grid grid-cols-2 gap-2 mb-5 p-1 rounded-xl bg-white border border-[#94B4C1]/40 shadow-xs"
-            role="tablist"
-            aria-label="Tampilan Mobile"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobileTab === 'FORM'}
-              data-testid="mobile-tab-form"
-              onClick={() => setMobileTab('FORM')}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                mobileTab === 'FORM'
-                  ? 'bg-[#213448] text-white'
-                  : 'bg-[#EAE0CF]/40 text-[#213448] hover:bg-[#EAE0CF]/70'
-              }`}
-            >
-              Form Input
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobileTab === 'PREVIEW'}
-              data-testid="mobile-tab-preview"
-              onClick={() => setMobileTab('PREVIEW')}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                mobileTab === 'PREVIEW'
-                  ? 'bg-[#213448] text-white'
-                  : 'bg-[#EAE0CF]/40 text-[#213448] hover:bg-[#EAE0CF]/70'
-              }`}
-            >
-              Preview A4
-            </button>
-          </div>
+          {activePage === 'ARCHIVE' ? (
+            <InvoiceArchiveView
+              records={archivedInvoices}
+              isLoading={isArchiveLoading}
+              errorMessage={archiveError}
+              onRefresh={refreshArchive}
+              onOpenInvoice={handleOpenArchivedInvoice}
+              onDeleteInvoice={handleDeleteArchivedInvoice}
+              onNavigateToCreate={() => setActivePage('INVOICE')}
+              isSettingsModalOpen={isSheetsSettingsModalOpen}
+              onOpenSettingsModal={() => setIsSheetsSettingsModalOpen(true)}
+              onCloseSettingsModal={() => setIsSheetsSettingsModalOpen(false)}
+            />
+          ) : (
+            <>
+              {/* Tab Switcher Mobile (Form Input / Preview A4) */}
+              <div
+                className="no-print xl:hidden grid grid-cols-2 gap-2 mb-5 p-1 rounded-xl bg-white border border-[#94B4C1]/40 shadow-xs"
+                role="tablist"
+                aria-label="Tampilan Mobile"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === 'FORM'}
+                  data-testid="mobile-tab-form"
+                  onClick={() => setMobileTab('FORM')}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    mobileTab === 'FORM'
+                      ? 'bg-[#213448] text-white'
+                      : 'bg-[#EAE0CF]/40 text-[#213448] hover:bg-[#EAE0CF]/70'
+                  }`}
+                >
+                  Form Input
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === 'PREVIEW'}
+                  data-testid="mobile-tab-preview"
+                  onClick={() => setMobileTab('PREVIEW')}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    mobileTab === 'PREVIEW'
+                      ? 'bg-[#213448] text-white'
+                      : 'bg-[#EAE0CF]/40 text-[#213448] hover:bg-[#EAE0CF]/70'
+                  }`}
+                >
+                  Preview A4
+                </button>
+              </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-            {/* Panel Kiri: Form Pengaturan & Input */}
-            <div
-              className={`no-print xl:col-span-5 ${
-                mobileTab === 'FORM' ? 'block' : 'hidden xl:block'
-              }`}
-            >
-              {activePage === 'INVOICE' ? (
-                <InvoiceFormPanel data={invoiceData} onChange={setInvoiceData} />
-              ) : (
-                <PkbFormPanel
-                  data={pkbData}
-                  linkedNoInv={invoiceData.noInv}
-                  activeInvoicePreset={invoiceData.presetId}
-                  onChange={setPkbData}
-                />
-              )}
-            </div>
-
-            {/* Panel Kanan: Live Preview Kertas A4 (Kertas putih #FFFFFF di dalam bingkai #EAE0CF/35) */}
-            <div
-              className={`xl:col-span-7 ${
-                mobileTab === 'PREVIEW' ? 'block' : 'hidden xl:block'
-              }`}
-            >
-              <div className="bg-[#EAE0CF]/35 rounded-2xl p-4 sm:p-5 border border-[#94B4C1]/35 overflow-x-auto">
-                <div className="no-print flex items-center justify-between mb-3 px-1">
-                  <span className="text-xs font-semibold text-[#213448]">
-                    {activePage === 'INVOICE'
-                      ? 'Live Preview Kertas A4 Invoice (Identik Cetak & PDF Vektor)'
-                      : 'Live Preview Kertas A4 PKB (Identik Cetak & PDF Vektor)'}
-                  </span>
-                  <span className="text-xs font-mono text-[#547792] tabular-nums">
-                    210mm × 297mm
-                  </span>
-                </div>
-                <div className="min-w-[680px]">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                {/* Panel Kiri: Form Pengaturan & Input */}
+                <div
+                  className={`no-print xl:col-span-5 ${
+                    mobileTab === 'FORM' ? 'block' : 'hidden xl:block'
+                  }`}
+                >
                   {activePage === 'INVOICE' ? (
-                    <InvoicePaperPreview
-                      data={invoiceData}
-                      templateStyle={templateStyle}
-                    />
+                    <InvoiceFormPanel data={invoiceData} onChange={setInvoiceData} />
                   ) : (
-                    <PkbPaperPreview
+                    <PkbFormPanel
                       data={pkbData}
-                      templateStyle={templateStyle}
+                      linkedNoInv={invoiceData.noInv}
+                      activeInvoicePreset={invoiceData.presetId}
+                      onChange={setPkbData}
                     />
                   )}
                 </div>
+
+                {/* Panel Kanan: Live Preview Kertas A4 (Kertas putih #FFFFFF di dalam bingkai #EAE0CF/35) */}
+                <div
+                  className={`xl:col-span-7 ${
+                    mobileTab === 'PREVIEW' ? 'block' : 'hidden xl:block'
+                  }`}
+                >
+                  <div className="bg-[#EAE0CF]/35 rounded-2xl p-4 sm:p-5 border border-[#94B4C1]/35 overflow-x-auto">
+                    <div className="no-print flex items-center justify-between mb-3 px-1">
+                      <span className="text-xs font-semibold text-[#213448]">
+                        {activePage === 'INVOICE'
+                          ? 'Live Preview Kertas A4 Invoice (Identik Cetak & PDF Vektor)'
+                          : 'Live Preview Kertas A4 PKB (Identik Cetak & PDF Vektor)'}
+                      </span>
+                      <span className="text-xs font-mono text-[#547792] tabular-nums">
+                        210mm × 297mm
+                      </span>
+                    </div>
+                    <div className="min-w-[680px]">
+                      {activePage === 'INVOICE' ? (
+                        <InvoicePaperPreview
+                          data={invoiceData}
+                          templateStyle={templateStyle}
+                        />
+                      ) : (
+                        <PkbPaperPreview
+                          data={pkbData}
+                          templateStyle={templateStyle}
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            </>
+          )}
         </main>
       </div>
 
@@ -507,6 +669,146 @@ export default function App() {
           invoiceData.tglInvIso
         )}
       />
+
+      {/* Modal Konfirmasi Download PDF Invoice */}
+      {isDownloadConfirmOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="download-confirm-title"
+          data-testid="download-confirm-modal"
+        >
+          <div className="bg-white rounded-2xl border border-[#94B4C1]/40 shadow-xl w-full max-w-md overflow-hidden">
+            {/* Header Modal */}
+            <div className="px-6 py-4 bg-[#213448] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Download className="w-4 h-4 text-[#EAE0CF]" />
+                <h3 id="download-confirm-title" className="text-sm font-bold">
+                  Download PDF Invoice
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingAndDownloading}
+                onClick={() => {
+                  setIsDownloadConfirmOpen(false);
+                  setDownloadModalError('');
+                }}
+                aria-label="Tutup Pop-up Download"
+                data-testid="download-modal-close-btn"
+                className="p-1.5 rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors disabled:opacity-40 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body Ringkasan Dokumen */}
+            <div className="p-6 space-y-4">
+              <p className="text-xs text-[#547792] leading-relaxed">
+                Pilih apakah dokumen invoice ini akan disimpan ke Arsip Google Sheets terlebih
+                dahulu atau langsung diunduh sebagai PDF.
+              </p>
+
+              <div className="p-4 rounded-xl bg-[#F7F5F0] border border-[#94B4C1]/40 divide-y divide-[#94B4C1]/25 text-xs">
+                <div className="pb-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[#547792]">No. Invoice</span>
+                  <span
+                    className="font-mono font-bold text-[#213448] text-right"
+                    data-testid="download-summary-no-inv"
+                  >
+                    {invoiceData.noInv.trim() || '-'}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[#547792] shrink-0">Klien</span>
+                  <span
+                    className="font-semibold text-[#213448] text-right truncate"
+                    title={invoiceData.namaKlien}
+                  >
+                    {invoiceData.namaKlien}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[#547792]">No. Polisi</span>
+                  <span className="font-mono font-semibold text-[#213448] text-right">
+                    {invoiceData.noPolisi.trim() || '-'}
+                  </span>
+                </div>
+                <div className="pt-2.5 flex items-center justify-between gap-3">
+                  <span className="font-semibold text-[#213448]">Grand Total</span>
+                  <span
+                    className="font-mono font-bold text-sm text-[#213448] tabular-nums text-right"
+                    data-testid="download-summary-total"
+                  >
+                    Rp {formatCurrencyComma(invoiceTotals.grandTotal)}
+                  </span>
+                </div>
+              </div>
+
+              {downloadModalError && (
+                <div
+                  role="alert"
+                  data-testid="download-modal-error"
+                  className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 space-y-2"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{downloadModalError}</span>
+                  </div>
+                  {!getConfiguredSheetUrl().url && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsDownloadConfirmOpen(false);
+                        setDownloadModalError('');
+                        setActivePage('ARCHIVE');
+                        setIsSheetsSettingsModalOpen(true);
+                      }}
+                      className="text-xs font-semibold text-[#213448] underline hover:text-[#547792] cursor-pointer"
+                    >
+                      Buka Pengaturan URL Google Sheets
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* 2 Tombol Opsi Utama */}
+              <div className="pt-1 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={isSavingAndDownloading}
+                  onClick={handleDownloadOnly}
+                  data-testid="download-only-btn"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#94B4C1] rounded-lg transition-colors disabled:opacity-45 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingAndDownloading}
+                  onClick={handleSaveAndDownload}
+                  data-testid="save-and-download-btn"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {isSavingAndDownloading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CloudUpload className="w-3.5 h-3.5" />
+                      <span>Simpan &amp; Download</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Konfirmasi Reset Form */}
       {isResetConfirmOpen && (
@@ -553,15 +855,15 @@ export default function App() {
         className="hidden print:block print-sheet-root"
         data-testid="print-sheet-root"
       >
-        {activePage === 'INVOICE' ? (
-          <InvoicePaperPreview
-            data={invoiceData}
+        {activePage === 'PKB' ? (
+          <PkbPaperPreview
+            data={pkbData}
             templateStyle={templateStyle}
             isPrintMode
           />
         ) : (
-          <PkbPaperPreview
-            data={pkbData}
+          <InvoicePaperPreview
+            data={invoiceData}
             templateStyle={templateStyle}
             isPrintMode
           />

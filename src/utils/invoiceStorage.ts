@@ -1,0 +1,532 @@
+import {
+  ClientPresetId,
+  InvoiceData,
+  SavedInvoicePayload,
+  SavedInvoiceRecord,
+  TemplateStyle,
+} from '../types/invoice';
+import {
+  calculateInvoiceTotals,
+  createInitialInvoiceData,
+  normalizeInvoiceData,
+  parseTemplateStyle,
+  resolveDisplaySpk,
+} from './invoiceLogic';
+
+export const GOOGLE_SHEET_URL_STORAGE_KEY = 'pmp_google_sheet_url';
+
+export type SheetUrlSource = 'env' | 'localStorage' | 'none';
+
+/**
+ * Safely reads VITE_GOOGLE_SHEET_URL from Vite env (works in browser and Node tests).
+ */
+export function getEnvGoogleSheetUrl(): string {
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, unknown> }).env;
+    const raw = env?.VITE_GOOGLE_SHEET_URL;
+    return typeof raw === 'string' ? raw.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Safely reads fallback Google Sheets Web App URL from localStorage.
+ */
+export function getLocalGoogleSheetUrl(): string {
+  try {
+    if (typeof localStorage === 'undefined') return '';
+    return (localStorage.getItem(GOOGLE_SHEET_URL_STORAGE_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Validates that a Google Sheets Web App URL uses http/https protocol.
+ */
+export function validateSheetWebAppUrl(rawUrl: string): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return { valid: true, normalized: '' };
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return {
+        valid: false,
+        normalized: trimmed,
+        error: 'URL Web App harus menggunakan protokol https:// atau http://.',
+      };
+    }
+    return { valid: true, normalized: parsed.toString() };
+  } catch {
+    return {
+      valid: false,
+      normalized: trimmed,
+      error: 'Format URL tidak valid. Pastikan Anda menyalin URL lengkap Web App Google Sheets.',
+    };
+  }
+}
+
+/**
+ * Saves or clears the fallback Google Sheets Web App URL in localStorage.
+ */
+export function setLocalGoogleSheetUrl(rawUrl: string): {
+  ok: boolean;
+  normalized: string;
+  error?: string;
+} {
+  const check = validateSheetWebAppUrl(rawUrl);
+  if (!check.valid) {
+    return { ok: false, normalized: check.normalized, error: check.error };
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (check.normalized) {
+        localStorage.setItem(GOOGLE_SHEET_URL_STORAGE_KEY, check.normalized);
+      } else {
+        localStorage.removeItem(GOOGLE_SHEET_URL_STORAGE_KEY);
+      }
+    }
+  } catch {
+    return {
+      ok: false,
+      normalized: check.normalized,
+      error: 'Gagal menyimpan pengaturan URL ke penyimpanan browser.',
+    };
+  }
+  return { ok: true, normalized: check.normalized };
+}
+
+/**
+ * Resolves the active Google Sheets Web App URL:
+ * Primary: import.meta.env.VITE_GOOGLE_SHEET_URL
+ * Fallback: localStorage key 'pmp_google_sheet_url'
+ */
+export function getConfiguredSheetUrl(): {
+  url: string;
+  source: SheetUrlSource;
+} {
+  const envUrl = getEnvGoogleSheetUrl();
+  if (envUrl) {
+    return { url: envUrl, source: 'env' };
+  }
+  const localUrl = getLocalGoogleSheetUrl();
+  if (localUrl) {
+    return { url: localUrl, source: 'localStorage' };
+  }
+  return { url: '', source: 'none' };
+}
+
+/**
+ * Builds the standardized record for Google Sheets storage.
+ * Uses non-empty noInvoice (other than '-') as anti-duplicate ID key so re-saving
+ * the same invoice number updates the existing row in Google Sheets.
+ */
+export function buildSavedInvoiceRecord(
+  invoiceData: InvoiceData,
+  templateType: TemplateStyle,
+  nowIso?: string
+): SavedInvoiceRecord {
+  const totals = calculateInvoiceTotals(invoiceData);
+  const trimmedNoInv = (invoiceData.noInv || '').trim();
+  const hasRealNoInv = trimmedNoInv.length > 0 && trimmedNoInv !== '-';
+  const id = hasRealNoInv
+    ? trimmedNoInv
+    : `DRAFT-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const payload: SavedInvoicePayload = {
+    invoiceData,
+    templateType,
+  };
+
+  return {
+    id,
+    savedAt: nowIso || new Date().toISOString(),
+    noInvoice: hasRealNoInv ? trimmedNoInv : '-',
+    tanggalInvoice: (invoiceData.tglInv || '').trim() || '-',
+    klien: (invoiceData.namaKlien || '').trim() || '-',
+    presetId: invoiceData.presetId,
+    noPolisi: (invoiceData.noPolisi || '').trim() || '-',
+    model: (invoiceData.model || '').trim() || '-',
+    nomorSpo: (invoiceData.nomorSpo || '').trim() || '-',
+    templateType,
+    subTotalJasa: totals.subTotalJasa,
+    subTotalPart: totals.subTotalSparepart,
+    grandTotal: totals.grandTotal,
+    payloadJson: JSON.stringify(payload),
+  };
+}
+
+/**
+ * Parses a saved record's payloadJson back into full InvoiceData and TemplateStyle,
+ * normalizing legacy addresses and invoice year safely.
+ */
+export function parseSavedInvoicePayload(record: SavedInvoiceRecord): {
+  invoiceData: InvoiceData;
+  templateType: TemplateStyle;
+} {
+  const initial = createInitialInvoiceData();
+  let parsedInvoice: Partial<InvoiceData> = {};
+  let parsedTemplate: TemplateStyle = parseTemplateStyle(record.templateType);
+
+  if (record.payloadJson) {
+    try {
+      const parsed = JSON.parse(record.payloadJson) as
+        | Partial<SavedInvoicePayload>
+        | Partial<InvoiceData>;
+      if (parsed && typeof parsed === 'object') {
+        if ('invoiceData' in parsed && parsed.invoiceData && typeof parsed.invoiceData === 'object') {
+          parsedInvoice = parsed.invoiceData;
+          if ('templateType' in parsed && typeof parsed.templateType === 'string') {
+            parsedTemplate = parseTemplateStyle(parsed.templateType);
+          }
+        } else {
+          parsedInvoice = parsed as Partial<InvoiceData>;
+        }
+      }
+    } catch {
+      // Fall back to summary fields from record below
+    }
+  }
+
+  const merged: InvoiceData = {
+    ...initial,
+    presetId: record.presetId || initial.presetId,
+    noInv: record.noInvoice && record.noInvoice !== '-' ? record.noInvoice : '',
+    tglInv: record.tanggalInvoice && record.tanggalInvoice !== '-' ? record.tanggalInvoice : initial.tglInv,
+    namaKlien: record.klien && record.klien !== '-' ? record.klien : initial.namaKlien,
+    noPolisi: record.noPolisi && record.noPolisi !== '-' ? record.noPolisi : '',
+    model: record.model && record.model !== '-' ? record.model : '',
+    nomorSpo: record.nomorSpo && record.nomorSpo !== '-' ? record.nomorSpo : '',
+    ...parsedInvoice,
+    jasaList: Array.isArray(parsedInvoice.jasaList) ? parsedInvoice.jasaList : [],
+    sparepartList: Array.isArray(parsedInvoice.sparepartList) ? parsedInvoice.sparepartList : [],
+  };
+
+  merged.noSpk = resolveDisplaySpk(merged.noSpk, merged.noInv);
+
+  return {
+    invoiceData: normalizeInvoiceData(merged),
+    templateType: parsedTemplate,
+  };
+}
+
+function inferPresetId(rawPreset: unknown, klien: string): ClientPresetId {
+  const upperPreset = String(rawPreset || '').trim().toUpperCase();
+  if (upperPreset === 'OLX' || upperPreset === 'OLXMOBBI') return 'OLX';
+  if (upperPreset === 'GOFLEET') return 'GOFLEET';
+  if (/OLX|SERASI/i.test(klien)) return 'OLX';
+  return 'GOFLEET';
+}
+
+function toSafeNumber(val: unknown): number {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val);
+  const cleaned = String(val ?? '')
+    .replace(/[^\d.-]/g, '')
+    .trim();
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? Math.round(num) : 0;
+}
+
+/**
+ * Normalizes raw JSON returned by Google Apps Script Web App GET endpoint into SavedInvoiceRecord[].
+ */
+export function normalizeCloudRecords(rawResponse: unknown): SavedInvoiceRecord[] {
+  let rows: unknown[] = [];
+
+  if (Array.isArray(rawResponse)) {
+    rows = rawResponse;
+  } else if (rawResponse && typeof rawResponse === 'object') {
+    const obj = rawResponse as Record<string, unknown>;
+    if (Array.isArray(obj.data)) rows = obj.data;
+    else if (Array.isArray(obj.records)) rows = obj.records;
+    else if (Array.isArray(obj.items)) rows = obj.items;
+    else if (Array.isArray(obj.invoices)) rows = obj.invoices;
+  }
+
+  const normalized: SavedInvoiceRecord[] = [];
+  for (const raw of rows) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Record<string, unknown>;
+
+    const noInvoice = String(item.noInvoice ?? item.noInv ?? '').trim() || '-';
+    const id = String(item.id ?? (noInvoice !== '-' ? noInvoice : '')).trim();
+    if (!id) continue;
+
+    const klien = String(item.klien ?? item.namaKlien ?? '-').trim() || '-';
+    const payloadJson =
+      typeof item.payloadJson === 'string'
+        ? item.payloadJson
+        : item.payloadJson && typeof item.payloadJson === 'object'
+        ? JSON.stringify(item.payloadJson)
+        : '';
+
+    normalized.push({
+      id,
+      savedAt: String(item.savedAt ?? item.updatedAt ?? item.createdAt ?? '').trim(),
+      noInvoice,
+      tanggalInvoice: String(item.tanggalInvoice ?? item.tglInv ?? '-').trim() || '-',
+      klien,
+      presetId: inferPresetId(item.presetId, klien),
+      noPolisi: String(item.noPolisi ?? '-').trim() || '-',
+      model: String(item.model ?? '-').trim() || '-',
+      nomorSpo: String(item.nomorSpo ?? item.noSpo ?? '-').trim() || '-',
+      templateType: parseTemplateStyle(
+        typeof item.templateType === 'string' ? item.templateType : null
+      ),
+      subTotalJasa: toSafeNumber(item.subTotalJasa),
+      subTotalPart: toSafeNumber(item.subTotalPart ?? item.subTotalSparepart),
+      grandTotal: toSafeNumber(item.grandTotal),
+      payloadJson,
+    });
+  }
+
+  return normalized.sort((a, b) => {
+    const tA = a.savedAt ? Date.parse(a.savedAt) : 0;
+    const tB = b.savedAt ? Date.parse(b.savedAt) : 0;
+    if (!Number.isNaN(tB) && !Number.isNaN(tA) && tB !== tA) {
+      return tB - tA;
+    }
+    return b.noInvoice.localeCompare(a.noInvoice);
+  });
+}
+
+/**
+ * Filters saved invoices by client preset and search query across No. Invoice, No. Polisi, Model, and No. SPO.
+ */
+export function filterSavedInvoices(
+  records: SavedInvoiceRecord[],
+  searchQuery: string,
+  clientFilter: 'ALL' | ClientPresetId
+): SavedInvoiceRecord[] {
+  const q = (searchQuery || '').trim().toLowerCase();
+
+  return records.filter((rec) => {
+    if (clientFilter !== 'ALL' && rec.presetId !== clientFilter) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      rec.noInvoice.toLowerCase().includes(q) ||
+      rec.noPolisi.toLowerCase().includes(q) ||
+      rec.model.toLowerCase().includes(q) ||
+      rec.nomorSpo.toLowerCase().includes(q) ||
+      rec.klien.toLowerCase().includes(q)
+    );
+  });
+}
+
+/**
+ * Upserts a record into an in-memory archive list by ID (matching anti-duplicate rule).
+ */
+export function upsertSavedRecordLocally(
+  existing: SavedInvoiceRecord[],
+  record: SavedInvoiceRecord
+): SavedInvoiceRecord[] {
+  const filtered = existing.filter((item) => item.id !== record.id);
+  return [record, ...filtered];
+}
+
+function resolveActiveUrlOrThrow(customUrl?: string): string {
+  const candidate = (customUrl ?? getConfiguredSheetUrl().url).trim();
+  if (!candidate) {
+    throw new Error(
+      'URL Google Sheets Web App belum dikonfigurasi. Atur melalui menu Arsip -> Pengaturan URL Sheets.'
+    );
+  }
+  const check = validateSheetWebAppUrl(candidate);
+  if (!check.valid) {
+    throw new Error(check.error || 'URL Google Sheets Web App tidak valid.');
+  }
+  return check.normalized;
+}
+
+async function parseJsonResponseSafely(res: Response): Promise<unknown> {
+  const text = await res.text();
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(
+      'Respons dari Google Sheets Web App bukan JSON valid. Pastikan Deployment Web App mengizinkan akses "Anyone".'
+    );
+  }
+}
+
+/**
+ * Fetches all saved invoices from Google Sheets Web App via GET.
+ */
+export async function fetchSavedInvoices(customUrl?: string): Promise<SavedInvoiceRecord[]> {
+  const url = resolveActiveUrlOrThrow(customUrl);
+  const res = await fetch(url, {
+    method: 'GET',
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    throw new Error(`Gagal memuat Arsip dari Google Sheets (HTTP ${res.status}).`);
+  }
+
+  const data = await parseJsonResponseSafely(res);
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const obj = data as Record<string, unknown>;
+    if (obj.ok === false || obj.status === 'error' || typeof obj.error === 'string') {
+      throw new Error(
+        String(obj.error || obj.message || 'Gagal memuat data Arsip dari Google Sheets.')
+      );
+    }
+  }
+
+  return normalizeCloudRecords(data);
+}
+
+/**
+ * Saves (or updates by noInvoice anti-duplicate key) an invoice record to Google Sheets Web App
+ * using text/plain Content-Type to avoid CORS preflight failures in Google Apps Script.
+ */
+export async function saveInvoiceToCloud(
+  invoiceData: InvoiceData,
+  templateType: TemplateStyle,
+  customUrl?: string
+): Promise<SavedInvoiceRecord> {
+  const url = resolveActiveUrlOrThrow(customUrl);
+  const record = buildSavedInvoiceRecord(invoiceData, templateType);
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'save',
+      record,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Gagal menyimpan invoice ke Google Sheets (HTTP ${res.status}).`);
+  }
+
+  const data = await parseJsonResponseSafely(res);
+  if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (obj.ok === false || obj.status === 'error' || typeof obj.error === 'string') {
+      throw new Error(
+        String(obj.error || obj.message || 'Gagal menyimpan invoice ke Google Sheets.')
+      );
+    }
+  }
+
+  return record;
+}
+
+/**
+ * Deletes an archived invoice record from Google Sheets Web App via CORS-safe text/plain POST.
+ */
+export async function deleteInvoiceFromCloud(id: string, customUrl?: string): Promise<void> {
+  const url = resolveActiveUrlOrThrow(customUrl);
+  const targetId = (id || '').trim();
+  if (!targetId) {
+    throw new Error('ID dokumen invoice tidak valid untuk dihapus.');
+  }
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'delete',
+      id: targetId,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Gagal menghapus invoice dari Google Sheets (HTTP ${res.status}).`);
+  }
+
+  const data = await parseJsonResponseSafely(res);
+  if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (obj.ok === false || obj.status === 'error' || typeof obj.error === 'string') {
+      throw new Error(
+        String(obj.error || obj.message || 'Gagal menghapus invoice dari Google Sheets.')
+      );
+    }
+  }
+}
+
+export const APPS_SCRIPT_TEMPLATE = `function doGet() {
+  var sheet = getOrCreateSheet_();
+  var values = sheet.getDataRange().getValues();
+  var headers = values[0] || [];
+  var records = [];
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i];
+    if (!row[0]) continue;
+    var item = {};
+    for (var c = 0; c < headers.length; c++) {
+      item[headers[c]] = row[c];
+    }
+    records.push(item);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, data: records }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var body = JSON.parse(e.postData.contents || '{}');
+  var sheet = getOrCreateSheet_();
+  if (body.action === 'save' && body.record) {
+    var rec = body.record;
+    var headers = getHeaders_();
+    var rowValues = headers.map(function (h) { return rec[h] !== undefined ? rec[h] : ''; });
+    var data = sheet.getDataRange().getValues();
+    var targetRow = -1;
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(rec.id)) {
+        targetRow = i + 1;
+        break;
+      }
+    }
+    if (targetRow > 0) {
+      sheet.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
+    } else {
+      sheet.appendRow(rowValues);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, id: rec.id }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  if (body.action === 'delete' && body.id) {
+    var rows = sheet.getDataRange().getValues();
+    for (var j = rows.length - 1; j >= 1; j--) {
+      if (String(rows[j][0]) === String(body.id)) {
+        sheet.deleteRow(j + 1);
+        break;
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Aksi tidak dikenali.' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getHeaders_() {
+  return ['id','savedAt','noInvoice','tanggalInvoice','klien','presetId','noPolisi','model','nomorSpo','templateType','subTotalJasa','subTotalPart','grandTotal','payloadJson'];
+}
+
+function getOrCreateSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('ArsipInvoice') || ss.insertSheet('ArsipInvoice');
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(getHeaders_());
+  }
+  return sheet;
+}`;

@@ -1,0 +1,721 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  Archive,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CloudOff,
+  Copy,
+  FolderOpen,
+  Loader2,
+  RefreshCw,
+  Search,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { ClientPresetId, SavedInvoiceRecord } from '../types/invoice';
+import { formatCurrencyComma } from '../utils/invoiceLogic';
+import {
+  APPS_SCRIPT_TEMPLATE,
+  filterSavedInvoices,
+  getConfiguredSheetUrl,
+  getLocalGoogleSheetUrl,
+  setLocalGoogleSheetUrl,
+} from '../utils/invoiceStorage';
+
+interface InvoiceArchiveViewProps {
+  records: SavedInvoiceRecord[];
+  isLoading: boolean;
+  errorMessage: string;
+  onRefresh: (overrideUrl?: string) => Promise<void>;
+  onOpenInvoice: (record: SavedInvoiceRecord) => void;
+  onDeleteInvoice: (record: SavedInvoiceRecord) => Promise<void>;
+  onNavigateToCreate: () => void;
+  isSettingsModalOpen: boolean;
+  onOpenSettingsModal: () => void;
+  onCloseSettingsModal: () => void;
+}
+
+export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
+  records,
+  isLoading,
+  errorMessage,
+  onRefresh,
+  onOpenInvoice,
+  onDeleteInvoice,
+  onNavigateToCreate,
+  isSettingsModalOpen,
+  onOpenSettingsModal,
+  onCloseSettingsModal,
+}) => {
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [clientFilter, setClientFilter] = useState<'ALL' | ClientPresetId>('ALL');
+
+  // Delete confirmation modal state
+  const [deleteTarget, setDeleteTarget] = useState<SavedInvoiceRecord | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string>('');
+
+  // Settings modal state
+  const activeConfig = getConfiguredSheetUrl();
+  const [sheetUrlInput, setSheetUrlInput] = useState<string>(() => getLocalGoogleSheetUrl());
+  const [settingsError, setSettingsError] = useState<string>('');
+  const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
+  const [showScriptGuide, setShowScriptGuide] = useState<boolean>(false);
+  const [copiedScript, setCopiedScript] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (isSettingsModalOpen) {
+      setSheetUrlInput(getLocalGoogleSheetUrl() || getConfiguredSheetUrl().url);
+      setSettingsError('');
+    }
+  }, [isSettingsModalOpen]);
+
+  const filteredRecords = useMemo(
+    () => filterSavedInvoices(records, searchQuery, clientFilter),
+    [records, searchQuery, clientFilter]
+  );
+
+  const summaryTotals = useMemo(() => {
+    return filteredRecords.reduce(
+      (acc, item) => ({
+        jasa: acc.jasa + (Number(item.subTotalJasa) || 0),
+        part: acc.part + (Number(item.subTotalPart) || 0),
+        grand: acc.grand + (Number(item.grandTotal) || 0),
+      }),
+      { jasa: 0, part: 0, grand: 0 }
+    );
+  }, [filteredRecords]);
+
+  const handleOpenSettings = () => {
+    setSheetUrlInput(getLocalGoogleSheetUrl() || activeConfig.url);
+    setSettingsError('');
+    onOpenSettingsModal();
+  };
+
+  const handleSaveSheetUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettingsError('');
+    const result = setLocalGoogleSheetUrl(sheetUrlInput);
+    if (!result.ok) {
+      setSettingsError(result.error || 'URL tidak valid.');
+      return;
+    }
+
+    setIsSavingSettings(true);
+    try {
+      const effectiveUrl = getConfiguredSheetUrl().url;
+      if (effectiveUrl) {
+        await onRefresh(effectiveUrl);
+      }
+      onCloseSettingsModal();
+    } catch (err: unknown) {
+      setSettingsError(
+        err instanceof Error ? err.message : 'Gagal terhubung ke Google Sheets Web App.'
+      );
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const handleClearLocalUrl = () => {
+    setLocalGoogleSheetUrl('');
+    setSheetUrlInput('');
+    setSettingsError('');
+    onRefresh().catch(() => {
+      // Ignore refresh error after clearing local URL
+    });
+  };
+
+  const handleCopyScript = async () => {
+    try {
+      await navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE);
+      setCopiedScript(true);
+      window.setTimeout(() => setCopiedScript(false), 2000);
+    } catch {
+      setCopiedScript(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await onDeleteInvoice(deleteTarget);
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Gagal menghapus data dari Google Sheets.'
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const isConfigured = activeConfig.source !== 'none';
+
+  return (
+    <div className="space-y-5 max-w-[1400px] mx-auto" data-testid="invoice-archive-view">
+      {/* Toolbar: Search, Client Filter, Refresh, Settings */}
+      <div className="bg-white rounded-xl border border-[#94B4C1]/40 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
+          {/* Quick Search Input */}
+          <div className="relative flex-1 min-w-[240px] max-w-md">
+            <Search className="w-4 h-4 text-[#547792] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari No. Invoice, No. Polisi, Model, atau No. SPO..."
+              aria-label="Cari Arsip Invoice"
+              data-testid="archive-search-input"
+              className="w-full pl-9 pr-8 py-2 text-xs text-[#213448] bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg focus:bg-white focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40 transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Bersihkan Pencarian"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#547792] hover:text-[#213448] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Segmented Client Filter */}
+          <div
+            className="inline-flex items-center p-1 rounded-lg bg-[#F7F5F0] border border-[#94B4C1]/50 shrink-0"
+            role="group"
+            aria-label="Filter Klien"
+          >
+            {(
+              [
+                { id: 'ALL', label: 'Semua' },
+                { id: 'GOFLEET', label: 'GoFleet' },
+                { id: 'OLX', label: 'OLXMobbi' },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setClientFilter(option.id)}
+                aria-pressed={clientFilter === option.id}
+                data-testid={`archive-filter-${option.id.toLowerCase()}`}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  clientFilter === option.id
+                    ? 'bg-[#213448] text-white'
+                    : 'text-[#547792] hover:text-[#213448]'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Right Actions: Refresh + Settings */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onRefresh()}
+            disabled={isLoading || !isConfigured}
+            data-testid="archive-refresh-btn"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#94B4C1] rounded-lg transition-colors disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenSettings}
+            data-testid="archive-settings-btn"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Pengaturan URL Sheets</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Error Alert */}
+      {errorMessage && (
+        <div
+          role="alert"
+          data-testid="archive-error-banner"
+          className="p-4 rounded-xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-700"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMessage}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onRefresh()}
+              className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-white border border-red-300 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
+            >
+              Coba Lagi
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenSettings}
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#213448] hover:bg-[#547792] rounded-lg transition-colors cursor-pointer"
+            >
+              Cek URL Sheets
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content Container */}
+      <div className="bg-white rounded-xl border border-[#94B4C1]/40 overflow-hidden">
+        {/* Table Header Strip with Metadata */}
+        <div className="px-5 py-3.5 border-b border-[#94B4C1]/30 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/70">
+          <div className="flex items-center gap-2 text-xs text-[#547792]">
+            <span className="font-bold text-[#213448]">Daftar Invoice Tersimpan</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums">
+              {filteredRecords.length} dari {records.length} dokumen
+            </span>
+          </div>
+          <div className="text-xs text-[#547792]">
+            {activeConfig.source === 'env'
+              ? 'Terhubung via Environment Variable'
+              : activeConfig.source === 'localStorage'
+              ? 'Terhubung via URL Web App Browser'
+              : 'Google Sheets belum terhubung'}
+          </div>
+        </div>
+
+        {/* State 1: Not Configured */}
+        {!isConfigured ? (
+          <div
+            className="px-6 py-14 text-center max-w-lg mx-auto"
+            data-testid="archive-unconfigured-state"
+          >
+            <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
+              <CloudOff className="w-6 h-6" />
+            </div>
+            <h3 className="text-sm font-bold text-[#213448]">
+              Hubungkan Google Sheets Web App untuk Arsip Lintas Komputer
+            </h3>
+            <p className="text-xs text-[#547792] mt-2 leading-relaxed">
+              Tempelkan URL Web App Google Apps Script Anda agar seluruh dokumen invoice yang
+              disimpan dapat dibuka, diedit, atau diunduh ulang dari komputer mana pun.
+            </p>
+            <div className="mt-5 flex items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleOpenSettings}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Atur URL Google Sheets</span>
+              </button>
+              <button
+                type="button"
+                onClick={onNavigateToCreate}
+                className="px-4 py-2 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#94B4C1] rounded-lg transition-colors cursor-pointer"
+              >
+                Kembali ke Buat Invoice
+              </button>
+            </div>
+          </div>
+        ) : isLoading && records.length === 0 ? (
+          /* State 2: Initial Loading Skeleton */
+          <div className="p-5 space-y-3" data-testid="archive-loading-state">
+            {[1, 2, 3, 4].map((row) => (
+              <div
+                key={row}
+                className="h-11 rounded-lg bg-[#F7F5F0] border border-[#94B4C1]/25 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : filteredRecords.length === 0 ? (
+          /* State 3: Empty (No Data or No Search Matches) */
+          <div className="px-6 py-14 text-center max-w-md mx-auto" data-testid="archive-empty-state">
+            <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
+              <Archive className="w-6 h-6" />
+            </div>
+            <h3 className="text-sm font-bold text-[#213448]">
+              {records.length === 0
+                ? 'Belum Ada Invoice Tersimpan di Arsip'
+                : 'Tidak Ada Dokumen yang Sesuai Filter'}
+            </h3>
+            <p className="text-xs text-[#547792] mt-2 leading-relaxed">
+              {records.length === 0
+                ? 'Klik "Download PDF Invoice" lalu pilih "Simpan & Download" untuk mulai menyimpan arsip transaksi ke Google Sheets.'
+                : 'Coba ubah kata kunci pencarian atau pilih filter klien "Semua".'}
+            </p>
+            <div className="mt-5 flex items-center justify-center gap-2.5">
+              {records.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setClientFilter('ALL');
+                  }}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                >
+                  Reset Filter
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onNavigateToCreate}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                >
+                  Buat Invoice Baru
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* State 4: Populated Data Table */
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse" data-testid="archive-table">
+                <thead>
+                  <tr className="border-b border-[#94B4C1]/40 bg-[#F7F5F0]/50 text-[11px] font-bold text-[#547792]">
+                    <th className="py-3 pl-4 pr-2.5 whitespace-nowrap">No. Invoice</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Tanggal</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Klien</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">No. Polisi &amp; Model</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">No. SPO</th>
+                    <th className="py-3 px-2.5 text-right whitespace-nowrap">Total Jasa</th>
+                    <th className="py-3 px-2.5 text-right whitespace-nowrap">Total Part</th>
+                    <th className="py-3 px-2.5 text-right whitespace-nowrap">Grand Total</th>
+                    <th className="py-3 pl-2.5 pr-4 text-right whitespace-nowrap">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#94B4C1]/25 text-xs">
+                  {filteredRecords.map((record) => (
+                    <tr
+                      key={record.id}
+                      data-testid={`archive-row-${record.id}`}
+                      className="hover:bg-[#F7F5F0]/80 transition-colors"
+                    >
+                      <td className="py-3 pl-4 pr-2.5 align-middle whitespace-nowrap">
+                        <div className="font-mono font-bold text-[#213448]">
+                          {record.noInvoice}
+                        </div>
+                        <div className="text-[11px] text-[#547792] mt-0.5">
+                          {record.templateType === 'newgen' ? 'New Gen' : 'Default'}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-2.5 align-middle whitespace-nowrap text-[#213448] text-[11px]">
+                        {record.tanggalInvoice}
+                      </td>
+
+                      <td className="py-3 px-2.5 align-middle max-w-[140px]">
+                        <div className="font-semibold text-[#213448]">
+                          {record.presetId === 'OLX' ? 'OLXMobbi' : 'GoFleet'}
+                        </div>
+                        <div className="text-[11px] text-[#547792] truncate" title={record.klien}>
+                          {record.klien}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-2.5 align-middle max-w-[130px]">
+                        <div className="font-mono font-semibold text-[#213448] whitespace-nowrap">
+                          {record.noPolisi}
+                        </div>
+                        <div className="text-[11px] text-[#547792] truncate" title={record.model}>
+                          {record.model}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-2.5 align-middle max-w-[135px]">
+                        <span
+                          className="font-mono text-[11px] text-[#213448] block truncate"
+                          title={record.nomorSpo}
+                        >
+                          {record.nomorSpo}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-2.5 align-middle text-right font-mono text-[11px] tabular-nums text-[#213448] whitespace-nowrap">
+                        Rp {formatCurrencyComma(record.subTotalJasa)}
+                      </td>
+
+                      <td className="py-3 px-2.5 align-middle text-right font-mono text-[11px] tabular-nums text-[#213448] whitespace-nowrap">
+                        Rp {formatCurrencyComma(record.subTotalPart)}
+                      </td>
+
+                      <td className="py-3 px-2.5 align-middle text-right font-mono text-[11px] tabular-nums font-bold text-[#213448] whitespace-nowrap">
+                        Rp {formatCurrencyComma(record.grandTotal)}
+                      </td>
+
+                      <td className="py-3 pl-2.5 pr-4 align-middle text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onOpenInvoice(record)}
+                            data-testid={`archive-open-${record.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                          >
+                            <FolderOpen className="w-3.5 h-3.5" />
+                            <span>Buka / Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteError('');
+                              setDeleteTarget(record);
+                            }}
+                            data-testid={`archive-delete-${record.id}`}
+                            aria-label={`Hapus invoice ${record.noInvoice}`}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-red-700 bg-white hover:bg-red-50 border border-red-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Summary Footer */}
+            <div className="px-5 py-3 border-t border-[#94B4C1]/35 bg-[#F7F5F0]/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="text-[#547792]">
+                Ringkasan {filteredRecords.length} dokumen ditampilkan
+              </span>
+              <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[#213448]">
+                <span>Jasa: Rp {formatCurrencyComma(summaryTotals.jasa)}</span>
+                <span className="text-[#94B4C1]" aria-hidden="true">
+                  ·
+                </span>
+                <span>Part: Rp {formatCurrencyComma(summaryTotals.part)}</span>
+                <span className="text-[#94B4C1]" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-bold">
+                  Grand Total: Rp {formatCurrencyComma(summaryTotals.grand)}
+                </span>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Modal: Pengaturan URL Google Sheets */}
+      {isSettingsModalOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sheets-settings-title"
+          data-testid="sheets-settings-modal"
+        >
+          <div className="bg-white rounded-2xl border border-[#94B4C1]/40 shadow-xl w-full max-w-xl overflow-hidden my-8">
+            <div className="px-6 py-4 bg-[#213448] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Settings className="w-4 h-4 text-[#EAE0CF]" />
+                <h3 id="sheets-settings-title" className="text-sm font-bold">
+                  Pengaturan URL Google Sheets Web App
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={onCloseSettingsModal}
+                disabled={isSavingSettings}
+                aria-label="Tutup Pengaturan URL Sheets"
+                className="p-1.5 rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSheetUrl} className="p-6 space-y-4">
+              {/* Connection Status Summary */}
+              <div className="p-3.5 rounded-lg bg-[#F7F5F0] border border-[#94B4C1]/40 text-xs space-y-1">
+                <div className="font-semibold text-[#213448]">Status Koneksi Saat Ini</div>
+                <div className="text-[#547792]">
+                  {activeConfig.source === 'env'
+                    ? 'Aktif melalui environment variable VITE_GOOGLE_SHEET_URL.'
+                    : activeConfig.source === 'localStorage'
+                    ? 'Aktif melalui URL yang disimpan pada browser ini.'
+                    : 'Belum ada URL Web App Google Sheets yang dikonfigurasi.'}
+                </div>
+                {activeConfig.url && (
+                  <div className="font-mono text-[11px] text-[#213448] break-all pt-1">
+                    {activeConfig.url}
+                  </div>
+                )}
+              </div>
+
+              {/* URL Input */}
+              <div>
+                <label
+                  htmlFor="google-sheet-url-input"
+                  className="block text-xs font-semibold text-[#213448] mb-1.5"
+                >
+                  URL Web App Google Sheets (Fallback Penyimpanan Browser)
+                </label>
+                <input
+                  id="google-sheet-url-input"
+                  type="url"
+                  value={sheetUrlInput}
+                  onChange={(e) => {
+                    setSheetUrlInput(e.target.value);
+                    setSettingsError('');
+                  }}
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  data-testid="sheets-url-input"
+                  className="w-full px-3 py-2 text-xs font-mono text-[#213448] bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg focus:bg-white focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                />
+                <p className="text-[11px] text-[#547792] mt-1.5">
+                  Jika <code className="font-mono">VITE_GOOGLE_SHEET_URL</code> sudah diatur di
+                  server/env, sistem memprioritaskannya sebagai URL utama.
+                </p>
+              </div>
+
+              {settingsError && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{settingsError}</span>
+                </div>
+              )}
+
+              {/* Collapsible Apps Script Reference */}
+              <div className="border border-[#94B4C1]/40 rounded-lg overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowScriptGuide((prev) => !prev)}
+                  className="w-full px-3.5 py-2.5 bg-[#F7F5F0]/80 hover:bg-[#EAE0CF]/40 flex items-center justify-between text-xs font-semibold text-[#213448] transition-colors cursor-pointer"
+                >
+                  <span>Contoh Kode Google Apps Script (doGet &amp; doPost)</span>
+                  {showScriptGuide ? (
+                    <ChevronUp className="w-4 h-4 text-[#547792]" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[#547792]" />
+                  )}
+                </button>
+                {showScriptGuide && (
+                  <div className="p-3.5 bg-white border-t border-[#94B4C1]/30 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#547792]">
+                        Deploy sebagai Web App (Execute as: Me, Who has access: Anyone).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyScript}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#213448] bg-[#F7F5F0] hover:bg-[#EAE0CF]/60 border border-[#94B4C1]/60 rounded-md transition-colors shrink-0 cursor-pointer"
+                      >
+                        {copiedScript ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-600" />
+                            <span>Tersalin</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            <span>Salin Kode</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <pre className="p-3 rounded-lg bg-[#213448] text-[#EAE0CF] text-[10px] font-mono overflow-x-auto max-h-44 leading-relaxed">
+                      {APPS_SCRIPT_TEMPLATE}
+                    </pre>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+                {getLocalGoogleSheetUrl() ? (
+                  <button
+                    type="button"
+                    onClick={handleClearLocalUrl}
+                    className="px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Hapus URL Lokal
+                  </button>
+                ) : (
+                  <div />
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onCloseSettingsModal}
+                    disabled={isSavingSettings}
+                    className="px-4 py-2 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#94B4C1] rounded-lg transition-colors cursor-pointer"
+                  >
+                    Tutup
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingSettings}
+                    data-testid="sheets-save-url-btn"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    {isSavingSettings && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{isSavingSettings ? 'Menghubungkan...' : 'Simpan & Muat Data'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Konfirmasi Hapus Invoice */}
+      {deleteTarget && (
+        <div
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-archive-title"
+          data-testid="archive-delete-modal"
+        >
+          <div className="bg-white rounded-xl border border-[#94B4C1]/40 shadow-xl w-full max-w-md p-6">
+            <h3 id="delete-archive-title" className="text-base font-bold text-[#213448]">
+              Hapus Invoice dari Arsip?
+            </h3>
+            <p className="text-xs text-[#547792] mt-2 leading-relaxed">
+              Dokumen{' '}
+              <strong className="font-mono text-[#213448]">{deleteTarget.noInvoice}</strong> (
+              {deleteTarget.noPolisi} · {deleteTarget.klien}) akan dihapus permanen dari Google
+              Sheets.
+            </p>
+            {deleteError && (
+              <div className="mt-3 p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+                {deleteError}
+              </div>
+            )}
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#94B4C1] rounded-lg transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                data-testid="archive-confirm-delete-btn"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{isDeleting ? 'Menghapus...' : 'Ya, Hapus'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
