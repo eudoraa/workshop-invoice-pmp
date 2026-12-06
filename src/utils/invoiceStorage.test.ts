@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialInvoiceData, applyClientPreset, updateNoInvoice } from './invoiceLogic';
 import {
+  applyBilledStatusLocally,
   buildSavedInvoiceRecord,
   filterSavedInvoices,
+  formatBillingStatus,
+  hasBillingStatus,
   normalizeCloudRecords,
   parseSavedInvoicePayload,
   upsertSavedRecordLocally,
@@ -113,4 +116,41 @@ test('validateSheetWebAppUrl allows valid https URLs and rejects unsafe schemes'
   assert.equal(validateSheetWebAppUrl('').valid, true);
   assert.equal(validateSheetWebAppUrl('javascript:alert(1)').valid, false);
   assert.equal(validateSheetWebAppUrl('not-a-url').valid, false);
+});
+
+test('billing status helpers format, apply locally, and preserve statusTagihan on re-save', () => {
+  assert.equal(formatBillingStatus('94'), 'Sudah direkap #94');
+  assert.equal(formatBillingStatus('#102'), 'Sudah direkap #102');
+  assert.equal(formatBillingStatus(''), '-');
+  assert.equal(hasBillingStatus('Sudah direkap #94'), true);
+  assert.equal(hasBillingStatus('-'), false);
+  assert.equal(hasBillingStatus(''), false);
+
+  const base1 = updateNoInvoice(createInitialInvoiceData('2026-12-06'), 'PMP20268801');
+  const base2 = updateNoInvoice(createInitialInvoiceData('2026-12-06'), 'PMP20268802');
+  const rec1 = buildSavedInvoiceRecord(base1, 'newgen', '2026-12-06T08:00:00.000Z');
+  const rec2 = buildSavedInvoiceRecord(base2, 'default', '2026-12-06T08:05:00.000Z');
+  assert.equal(rec1.statusTagihan, '-');
+
+  const afterBilled = applyBilledStatusLocally([rec1, rec2], ['PMP20268801'], '94');
+  assert.equal(afterBilled[0].statusTagihan, 'Sudah direkap #94');
+  assert.equal(afterBilled[1].statusTagihan, '-');
+
+  // Re-saving an edited billed invoice preserves existing statusTagihan explicitly and via upsert
+  const editedExplicit = buildSavedInvoiceRecord(
+    { ...base1, model: 'TOYOTA CALYA G' },
+    'newgen',
+    '2026-12-06T09:00:00.000Z',
+    'Sudah direkap #94'
+  );
+  assert.equal(editedExplicit.statusTagihan, 'Sudah direkap #94');
+
+  const editedImplicit = buildSavedInvoiceRecord(
+    { ...base1, model: 'TOYOTA CALYA G' },
+    'newgen',
+    '2026-12-06T09:05:00.000Z'
+  );
+  const upserted = upsertSavedRecordLocally(afterBilled, editedImplicit);
+  const matched = upserted.find((r) => r.id === 'PMP20268801');
+  assert.equal(matched?.statusTagihan, 'Sudah direkap #94');
 });

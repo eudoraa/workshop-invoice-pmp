@@ -18,6 +18,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
+import { CreateBillingView } from './components/CreateBillingView';
 import { FloatingCalculator } from './components/FloatingCalculator';
 import { InvoiceArchiveView } from './components/InvoiceArchiveView';
 import { InvoiceFormPanel } from './components/InvoiceFormPanel';
@@ -55,9 +56,12 @@ import {
   syncPkbNoFromInvoice,
 } from './utils/invoiceLogic';
 import {
+  applyBilledStatusLocally,
   deleteInvoiceFromCloud,
   fetchSavedInvoices,
   getConfiguredSheetUrl,
+  hasBillingStatus,
+  markInvoicesAsBilledInCloud,
   parseSavedInvoicePayload,
   saveInvoiceToCloud,
   upsertSavedRecordLocally,
@@ -143,6 +147,10 @@ export default function App() {
   const [isArchiveLoading, setIsArchiveLoading] = useState<boolean>(false);
   const [archiveError, setArchiveError] = useState<string>('');
   const [isSheetsSettingsModalOpen, setIsSheetsSettingsModalOpen] = useState<boolean>(false);
+  const [loadedArchiveBillingMeta, setLoadedArchiveBillingMeta] = useState<{
+    sourceId: string;
+    statusTagihan: string;
+  } | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
 
   // Auto-save templateStyle to localStorage
@@ -225,9 +233,9 @@ export default function App() {
     }
   }, [refreshArchive]);
 
-  // Refresh archive automatically when entering Arsip page if configured
+  // Refresh archive automatically when entering Arsip or Buat Tagihan page if configured
   useEffect(() => {
-    if (activePage === 'ARCHIVE' && getConfiguredSheetUrl().url) {
+    if ((activePage === 'ARCHIVE' || activePage === 'BILLING') && getConfiguredSheetUrl().url) {
       refreshArchive().catch(() => {
         // Error state is stored in archiveError
       });
@@ -261,6 +269,7 @@ export default function App() {
     if (activePage === 'INVOICE') {
       const freshInvoice = createInitialInvoiceData();
       setInvoiceData(freshInvoice);
+      setLoadedArchiveBillingMeta(null);
       try {
         localStorage.removeItem(INVOICE_STORAGE_KEY);
       } catch {
@@ -303,6 +312,7 @@ export default function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
         activePage !== 'ARCHIVE' &&
+        activePage !== 'BILLING' &&
         (e.metaKey || e.ctrlKey) &&
         e.key.toLowerCase() === 'p'
       ) {
@@ -336,7 +346,27 @@ export default function App() {
     setIsSavingAndDownloading(true);
     setDownloadModalError('');
     try {
-      const savedRecord = await saveInvoiceToCloud(invoiceData, templateStyle);
+      const currentNoInv = (invoiceData.noInv || '').trim();
+      const existingArchiveMatch = archivedInvoices.find(
+        (item) => item.id === currentNoInv || item.noInvoice === currentNoInv
+      );
+      let preservedStatus = '-';
+      if (existingArchiveMatch && hasBillingStatus(existingArchiveMatch.statusTagihan)) {
+        preservedStatus = existingArchiveMatch.statusTagihan;
+      } else if (
+        loadedArchiveBillingMeta &&
+        loadedArchiveBillingMeta.sourceId === currentNoInv &&
+        hasBillingStatus(loadedArchiveBillingMeta.statusTagihan)
+      ) {
+        preservedStatus = loadedArchiveBillingMeta.statusTagihan;
+      }
+
+      const savedRecord = await saveInvoiceToCloud(
+        invoiceData,
+        templateStyle,
+        undefined,
+        preservedStatus
+      );
       setArchivedInvoices((prev) => upsertSavedRecordLocally(prev, savedRecord));
       setArchiveError('');
       generateAndDownloadInvoicePdf(invoiceData, templateStyle);
@@ -357,6 +387,14 @@ export default function App() {
     const restored = parseSavedInvoicePayload(record);
     setInvoiceData(restored.invoiceData);
     setTemplateStyle(restored.templateType);
+    setLoadedArchiveBillingMeta(
+      hasBillingStatus(record.statusTagihan)
+        ? {
+            sourceId: (restored.invoiceData.noInv || record.id).trim(),
+            statusTagihan: record.statusTagihan,
+          }
+        : null
+    );
     setActivePage('INVOICE');
     setMobileTab('FORM');
     setToastMessage(
@@ -368,6 +406,14 @@ export default function App() {
     await deleteInvoiceFromCloud(record.id);
     setArchivedInvoices((prev) => prev.filter((item) => item.id !== record.id));
     setToastMessage(`Invoice ${record.noInvoice} dihapus dari Arsip.`);
+  };
+
+  const handleMarkInvoicesBilled = async (ids: string[], tagihanNumber: string) => {
+    const statusLabel = await markInvoicesAsBilledInCloud(ids, tagihanNumber);
+    setArchivedInvoices((prev) => applyBilledStatusLocally(prev, ids, tagihanNumber));
+    setToastMessage(
+      `PDF tagihan diunduh & ${ids.length} invoice ditandai "${statusLabel}".`
+    );
   };
 
   const handleToggleCalculatorDesktop = () => {
@@ -433,9 +479,11 @@ export default function App() {
                 ? 'Buat Invoice'
                 : activePage === 'PKB'
                 ? 'Buat PKB (Perintah Kerja Bengkel)'
+                : activePage === 'BILLING'
+                ? 'Buat Tagihan'
                 : 'Arsip Invoice'}
             </h2>
-            {activePage === 'ARCHIVE' ? (
+            {activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
               <span className="text-xs font-mono tabular-nums text-[#547792] truncate">
                 {archivedInvoices.length} dokumen tersimpan
               </span>
@@ -451,7 +499,7 @@ export default function App() {
           </div>
 
           {/* Tombol Aksi + Pemilih Template di Kanan Atas */}
-          {activePage === 'ARCHIVE' ? (
+          {activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -549,6 +597,18 @@ export default function App() {
               isSettingsModalOpen={isSheetsSettingsModalOpen}
               onOpenSettingsModal={() => setIsSheetsSettingsModalOpen(true)}
               onCloseSettingsModal={() => setIsSheetsSettingsModalOpen(false)}
+            />
+          ) : activePage === 'BILLING' ? (
+            <CreateBillingView
+              records={archivedInvoices}
+              isLoading={isArchiveLoading}
+              errorMessage={archiveError}
+              onMarkInvoicesBilled={handleMarkInvoicesBilled}
+              onNavigateToArchiveSettings={() => {
+                setActivePage('ARCHIVE');
+                setIsSheetsSettingsModalOpen(true);
+              }}
+              onNavigateToCreateInvoice={() => setActivePage('INVOICE')}
             />
           ) : (
             <>

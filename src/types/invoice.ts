@@ -1,6 +1,6 @@
 export type ClientPresetId = 'GOFLEET' | 'OLX';
 
-export type ActivePage = 'INVOICE' | 'PKB' | 'ARCHIVE';
+export type ActivePage = 'INVOICE' | 'PKB' | 'BILLING' | 'ARCHIVE';
 
 export type TemplateStyle = 'default' | 'newgen';
 
@@ -104,6 +104,7 @@ export interface SavedInvoiceRecord {
   subTotalJasa: number;
   subTotalPart: number;
   grandTotal: number;
+  statusTagihan: string;
   payloadJson: string;
 }
 

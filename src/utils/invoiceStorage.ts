@@ -124,14 +124,36 @@ export function getConfiguredSheetUrl(): {
 }
 
 /**
+ * Formats a billing status label for an archived invoice (e.g. "Sudah direkap #94").
+ */
+export function formatBillingStatus(tagihanNumber: string | number): string {
+  const clean = String(tagihanNumber ?? '')
+    .trim()
+    .replace(/^#+/, '')
+    .trim();
+  if (!clean) return '-';
+  return `Sudah direkap #${clean}`;
+}
+
+/**
+ * Checks whether an invoice has a real billing recap status (non-empty and not '-').
+ */
+export function hasBillingStatus(statusTagihan?: string | null): boolean {
+  const cleaned = String(statusTagihan ?? '').trim();
+  return cleaned.length > 0 && cleaned !== '-';
+}
+
+/**
  * Builds the standardized record for Google Sheets storage.
  * Uses non-empty noInvoice (other than '-') as anti-duplicate ID key so re-saving
- * the same invoice number updates the existing row in Google Sheets.
+ * the same invoice number updates the existing row in Google Sheets, while preserving
+ * any existing statusTagihan value.
  */
 export function buildSavedInvoiceRecord(
   invoiceData: InvoiceData,
   templateType: TemplateStyle,
-  nowIso?: string
+  nowIso?: string,
+  existingStatusTagihan?: string
 ): SavedInvoiceRecord {
   const totals = calculateInvoiceTotals(invoiceData);
   const trimmedNoInv = (invoiceData.noInv || '').trim();
@@ -144,6 +166,10 @@ export function buildSavedInvoiceRecord(
     invoiceData,
     templateType,
   };
+
+  const normalizedStatus = hasBillingStatus(existingStatusTagihan)
+    ? String(existingStatusTagihan).trim()
+    : '-';
 
   return {
     id,
@@ -159,6 +185,7 @@ export function buildSavedInvoiceRecord(
     subTotalJasa: totals.subTotalJasa,
     subTotalPart: totals.subTotalSparepart,
     grandTotal: totals.grandTotal,
+    statusTagihan: normalizedStatus,
     payloadJson: JSON.stringify(payload),
   };
 }
@@ -283,6 +310,8 @@ export function normalizeCloudRecords(rawResponse: unknown): SavedInvoiceRecord[
       subTotalJasa: toSafeNumber(item.subTotalJasa),
       subTotalPart: toSafeNumber(item.subTotalPart ?? item.subTotalSparepart),
       grandTotal: toSafeNumber(item.grandTotal),
+      statusTagihan:
+        String(item.statusTagihan ?? item.status_tagihan ?? '-').trim() || '-',
       payloadJson,
     });
   }
@@ -323,14 +352,35 @@ export function filterSavedInvoices(
 }
 
 /**
- * Upserts a record into an in-memory archive list by ID (matching anti-duplicate rule).
+ * Upserts a record into an in-memory archive list by ID (matching anti-duplicate rule),
+ * preserving existing statusTagihan if the incoming record does not specify one.
  */
 export function upsertSavedRecordLocally(
   existing: SavedInvoiceRecord[],
   record: SavedInvoiceRecord
 ): SavedInvoiceRecord[] {
-  const filtered = existing.filter((item) => item.id !== record.id);
-  return [record, ...filtered];
+  const prevMatch = existing.find((item) => item.id === record.id);
+  const mergedRecord: SavedInvoiceRecord =
+    !hasBillingStatus(record.statusTagihan) && prevMatch && hasBillingStatus(prevMatch.statusTagihan)
+      ? { ...record, statusTagihan: prevMatch.statusTagihan }
+      : record;
+  const filtered = existing.filter((item) => item.id !== mergedRecord.id);
+  return [mergedRecord, ...filtered];
+}
+
+/**
+ * Applies a billing recap status ("Sudah direkap #<number>") to all matching invoice IDs locally.
+ */
+export function applyBilledStatusLocally(
+  records: SavedInvoiceRecord[],
+  ids: string[],
+  tagihanNumber: string | number
+): SavedInvoiceRecord[] {
+  const idSet = new Set(ids.map((id) => String(id).trim()).filter(Boolean));
+  const statusLabel = formatBillingStatus(tagihanNumber);
+  return records.map((rec) =>
+    idSet.has(rec.id) ? { ...rec, statusTagihan: statusLabel } : rec
+  );
 }
 
 function resolveActiveUrlOrThrow(customUrl?: string): string {
@@ -393,10 +443,16 @@ export async function fetchSavedInvoices(customUrl?: string): Promise<SavedInvoi
 export async function saveInvoiceToCloud(
   invoiceData: InvoiceData,
   templateType: TemplateStyle,
-  customUrl?: string
+  customUrl?: string,
+  existingStatusTagihan?: string
 ): Promise<SavedInvoiceRecord> {
   const url = resolveActiveUrlOrThrow(customUrl);
-  const record = buildSavedInvoiceRecord(invoiceData, templateType);
+  const record = buildSavedInvoiceRecord(
+    invoiceData,
+    templateType,
+    undefined,
+    existingStatusTagihan
+  );
 
   const res = await fetch(url, {
     method: 'POST',
@@ -462,6 +518,58 @@ export async function deleteInvoiceFromCloud(id: string, customUrl?: string): Pr
   }
 }
 
+/**
+ * Marks selected archived invoices as billed ("Sudah direkap #<tagihanNumber>")
+ * in Google Sheets Web App via CORS-safe text/plain POST.
+ */
+export async function markInvoicesAsBilledInCloud(
+  ids: string[],
+  tagihanNumber: string | number,
+  customUrl?: string
+): Promise<string> {
+  const url = resolveActiveUrlOrThrow(customUrl);
+  const cleanIds = ids.map((id) => String(id).trim()).filter(Boolean);
+  const cleanNumber = String(tagihanNumber ?? '')
+    .trim()
+    .replace(/^#+/, '')
+    .trim();
+
+  if (cleanIds.length === 0) {
+    throw new Error('Pilih minimal 1 invoice untuk ditandai sudah direkap.');
+  }
+  if (!cleanNumber) {
+    throw new Error('Nomor Tagihan wajib diisi.');
+  }
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8',
+    },
+    body: JSON.stringify({
+      action: 'mark_billed',
+      ids: cleanIds,
+      tagihanNumber: cleanNumber,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Gagal memperbarui status tagihan di Google Sheets (HTTP ${res.status}).`);
+  }
+
+  const data = await parseJsonResponseSafely(res);
+  if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (obj.ok === false || obj.status === 'error' || typeof obj.error === 'string') {
+      throw new Error(
+        String(obj.error || obj.message || 'Gagal memperbarui status tagihan di Google Sheets.')
+      );
+    }
+  }
+
+  return formatBillingStatus(cleanNumber);
+}
+
 export const APPS_SCRIPT_TEMPLATE = `function doGet() {
   var sheet = getOrCreateSheet_();
   var values = sheet.getDataRange().getValues();
@@ -483,18 +591,23 @@ export const APPS_SCRIPT_TEMPLATE = `function doGet() {
 function doPost(e) {
   var body = JSON.parse(e.postData.contents || '{}');
   var sheet = getOrCreateSheet_();
+  var headers = ensureHeaders_(sheet);
+
   if (body.action === 'save' && body.record) {
     var rec = body.record;
-    var headers = getHeaders_();
-    var rowValues = headers.map(function (h) { return rec[h] !== undefined ? rec[h] : ''; });
     var data = sheet.getDataRange().getValues();
     var targetRow = -1;
+    var statusColIdx = headers.indexOf('statusTagihan');
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][0]) === String(rec.id)) {
         targetRow = i + 1;
+        if ((!rec.statusTagihan || rec.statusTagihan === '-') && statusColIdx >= 0 && data[i][statusColIdx]) {
+          rec.statusTagihan = data[i][statusColIdx];
+        }
         break;
       }
     }
+    var rowValues = headers.map(function (h) { return rec[h] !== undefined ? rec[h] : ''; });
     if (targetRow > 0) {
       sheet.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
     } else {
@@ -503,6 +616,24 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ ok: true, id: rec.id }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+
+  if (body.action === 'mark_billed' && Array.isArray(body.ids)) {
+    var statusText = 'Sudah direkap #' + String(body.tagihanNumber || '').replace(/^#+/, '').trim();
+    var idMap = {};
+    for (var k = 0; k < body.ids.length; k++) {
+      idMap[String(body.ids[k])] = true;
+    }
+    var statusCol = headers.indexOf('statusTagihan') + 1;
+    var allRows = sheet.getDataRange().getValues();
+    for (var r = 1; r < allRows.length; r++) {
+      if (idMap[String(allRows[r][0])]) {
+        sheet.getRange(r + 1, statusCol).setValue(statusText);
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, statusTagihan: statusText }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   if (body.action === 'delete' && body.id) {
     var rows = sheet.getDataRange().getValues();
     for (var j = rows.length - 1; j >= 1; j--) {
@@ -519,14 +650,28 @@ function doPost(e) {
 }
 
 function getHeaders_() {
-  return ['id','savedAt','noInvoice','tanggalInvoice','klien','presetId','noPolisi','model','nomorSpo','templateType','subTotalJasa','subTotalPart','grandTotal','payloadJson'];
+  return ['id','savedAt','noInvoice','tanggalInvoice','klien','presetId','noPolisi','model','nomorSpo','templateType','subTotalJasa','subTotalPart','grandTotal','statusTagihan','payloadJson'];
+}
+
+function ensureHeaders_(sheet) {
+  var expected = getHeaders_();
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(expected);
+    return expected;
+  }
+  var current = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  for (var i = 0; i < expected.length; i++) {
+    if (current.indexOf(expected[i]) === -1) {
+      current.push(expected[i]);
+      sheet.getRange(1, current.length).setValue(expected[i]);
+    }
+  }
+  return current;
 }
 
 function getOrCreateSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName('ArsipInvoice') || ss.insertSheet('ArsipInvoice');
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(getHeaders_());
-  }
+  ensureHeaders_(sheet);
   return sheet;
 }`;

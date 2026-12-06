@@ -3,6 +3,7 @@ import {
   Archive,
   Calculator,
   ClipboardList,
+  FileCheck2,
   FileText,
   PanelLeftClose,
   PanelLeftOpen,
@@ -144,6 +145,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <ClipboardList className="w-4 h-4 shrink-0" />
               {expanded && <span className="truncate">Buat PKB</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSelectPage('BILLING');
+                if (isMobile) onCloseMobileDrawer();
+              }}
+              title="Buat Tagihan"
+              aria-label="Buat Tagihan"
+              aria-current={activePage === 'BILLING' ? 'page' : undefined}
+              data-testid={isMobile ? 'mobile-sidebar-tagihan' : 'sidebar-tagihan'}
+              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+                expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
+              } ${
+                activePage === 'BILLING'
+                  ? 'bg-[#547792] text-white shadow-xs'
+                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+              }`}
+            >
+              <FileCheck2 className="w-4 h-4 shrink-0" />
+              {expanded && <span className="truncate">Buat Tagihan</span>}
             </button>
           </div>
 

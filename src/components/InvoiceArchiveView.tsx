@@ -22,6 +22,7 @@ import {
   filterSavedInvoices,
   getConfiguredSheetUrl,
   getLocalGoogleSheetUrl,
+  hasBillingStatus,
   setLocalGoogleSheetUrl,
 } from '../utils/invoiceStorage';
 
@@ -382,104 +383,121 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
               <table className="w-full text-left border-collapse" data-testid="archive-table">
                 <thead>
                   <tr className="border-b border-[#94B4C1]/40 bg-[#F7F5F0]/50 text-[11px] font-bold text-[#547792]">
-                    <th className="py-3 pl-4 pr-2.5 whitespace-nowrap">No. Invoice</th>
-                    <th className="py-3 px-2.5 whitespace-nowrap">Tanggal</th>
-                    <th className="py-3 px-2.5 whitespace-nowrap">Klien</th>
-                    <th className="py-3 px-2.5 whitespace-nowrap">No. Polisi &amp; Model</th>
-                    <th className="py-3 px-2.5 whitespace-nowrap">No. SPO</th>
-                    <th className="py-3 px-2.5 text-right whitespace-nowrap">Total Jasa</th>
-                    <th className="py-3 px-2.5 text-right whitespace-nowrap">Total Part</th>
-                    <th className="py-3 px-2.5 text-right whitespace-nowrap">Grand Total</th>
-                    <th className="py-3 pl-2.5 pr-4 text-right whitespace-nowrap">Aksi</th>
+                    <th className="py-3 pl-3.5 pr-2 whitespace-nowrap">No. Invoice</th>
+                    <th className="py-3 px-2 whitespace-nowrap">Tanggal</th>
+                    <th className="py-3 px-2 whitespace-nowrap">Klien</th>
+                    <th className="py-3 px-2 whitespace-nowrap">No. Polisi &amp; Model</th>
+                    <th className="py-3 px-2 whitespace-nowrap">No. SPO</th>
+                    <th className="py-3 px-2 text-right whitespace-nowrap">Total Jasa</th>
+                    <th className="py-3 px-2 text-right whitespace-nowrap">Total Part</th>
+                    <th className="py-3 px-2 text-right whitespace-nowrap">Grand Total</th>
+                    <th className="py-3 px-2 text-center whitespace-nowrap">Status Tagihan</th>
+                    <th className="py-3 pl-2 pr-3.5 text-right whitespace-nowrap">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#94B4C1]/25 text-xs">
-                  {filteredRecords.map((record) => (
-                    <tr
-                      key={record.id}
-                      data-testid={`archive-row-${record.id}`}
-                      className="hover:bg-[#F7F5F0]/80 transition-colors"
-                    >
-                      <td className="py-3 pl-4 pr-2.5 align-middle whitespace-nowrap">
-                        <div className="font-mono font-bold text-[#213448]">
-                          {record.noInvoice}
-                        </div>
-                        <div className="text-[11px] text-[#547792] mt-0.5">
-                          {record.templateType === 'newgen' ? 'New Gen' : 'Default'}
-                        </div>
-                      </td>
+                  {filteredRecords.map((record) => {
+                    const isBilled = hasBillingStatus(record.statusTagihan);
+                    return (
+                      <tr
+                        key={record.id}
+                        data-testid={`archive-row-${record.id}`}
+                        className="hover:bg-[#F7F5F0]/80 transition-colors"
+                      >
+                        <td className="py-3 pl-3.5 pr-2 align-middle whitespace-nowrap">
+                          <div className="font-mono font-bold text-[#213448] text-[11px]">
+                            {record.noInvoice}
+                          </div>
+                          <div className="text-[10px] text-[#547792] mt-0.5">
+                            {record.templateType === 'newgen' ? 'New Gen' : 'Default'}
+                          </div>
+                        </td>
 
-                      <td className="py-3 px-2.5 align-middle whitespace-nowrap text-[#213448] text-[11px]">
-                        {record.tanggalInvoice}
-                      </td>
+                        <td className="py-3 px-2 align-middle whitespace-nowrap text-[#213448] text-[11px]">
+                          {record.tanggalInvoice}
+                        </td>
 
-                      <td className="py-3 px-2.5 align-middle max-w-[140px]">
-                        <div className="font-semibold text-[#213448]">
-                          {record.presetId === 'OLX' ? 'OLXMobbi' : 'GoFleet'}
-                        </div>
-                        <div className="text-[11px] text-[#547792] truncate" title={record.klien}>
-                          {record.klien}
-                        </div>
-                      </td>
+                        <td className="py-3 px-2 align-middle max-w-[110px]">
+                          <div className="font-semibold text-[#213448] text-[11px]">
+                            {record.presetId === 'OLX' ? 'OLXMobbi' : 'GoFleet'}
+                          </div>
+                          <div className="text-[10px] text-[#547792] truncate" title={record.klien}>
+                            {record.klien}
+                          </div>
+                        </td>
 
-                      <td className="py-3 px-2.5 align-middle max-w-[130px]">
-                        <div className="font-mono font-semibold text-[#213448] whitespace-nowrap">
-                          {record.noPolisi}
-                        </div>
-                        <div className="text-[11px] text-[#547792] truncate" title={record.model}>
-                          {record.model}
-                        </div>
-                      </td>
+                        <td className="py-3 px-2 align-middle max-w-[110px]">
+                          <div className="font-mono font-semibold text-[#213448] text-[11px] whitespace-nowrap">
+                            {record.noPolisi}
+                          </div>
+                          <div className="text-[10px] text-[#547792] truncate" title={record.model}>
+                            {record.model}
+                          </div>
+                        </td>
 
-                      <td className="py-3 px-2.5 align-middle max-w-[135px]">
-                        <span
-                          className="font-mono text-[11px] text-[#213448] block truncate"
-                          title={record.nomorSpo}
+                        <td className="py-3 px-2 align-middle max-w-[110px]">
+                          <span
+                            className="font-mono text-[10px] text-[#213448] block truncate"
+                            title={record.nomorSpo}
+                          >
+                            {record.nomorSpo}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-2 align-middle text-right font-mono text-[11px] tabular-nums text-[#213448] whitespace-nowrap">
+                          Rp {formatCurrencyComma(record.subTotalJasa)}
+                        </td>
+
+                        <td className="py-3 px-2 align-middle text-right font-mono text-[11px] tabular-nums text-[#213448] whitespace-nowrap">
+                          Rp {formatCurrencyComma(record.subTotalPart)}
+                        </td>
+
+                        <td className="py-3 px-2 align-middle text-right font-mono text-[11px] tabular-nums font-bold text-[#213448] whitespace-nowrap">
+                          Rp {formatCurrencyComma(record.grandTotal)}
+                        </td>
+
+                        <td
+                          className="py-3 px-2 align-middle text-center whitespace-nowrap"
+                          data-testid={`archive-status-${record.id}`}
                         >
-                          {record.nomorSpo}
-                        </span>
-                      </td>
+                          {isBilled ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                              {record.statusTagihan}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-[#94B4C1] font-medium">-</span>
+                          )}
+                        </td>
 
-                      <td className="py-3 px-2.5 align-middle text-right font-mono text-[11px] tabular-nums text-[#213448] whitespace-nowrap">
-                        Rp {formatCurrencyComma(record.subTotalJasa)}
-                      </td>
-
-                      <td className="py-3 px-2.5 align-middle text-right font-mono text-[11px] tabular-nums text-[#213448] whitespace-nowrap">
-                        Rp {formatCurrencyComma(record.subTotalPart)}
-                      </td>
-
-                      <td className="py-3 px-2.5 align-middle text-right font-mono text-[11px] tabular-nums font-bold text-[#213448] whitespace-nowrap">
-                        Rp {formatCurrencyComma(record.grandTotal)}
-                      </td>
-
-                      <td className="py-3 pl-2.5 pr-4 align-middle text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onOpenInvoice(record)}
-                            data-testid={`archive-open-${record.id}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            <FolderOpen className="w-3.5 h-3.5" />
-                            <span>Buka / Edit</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteError('');
-                              setDeleteTarget(record);
-                            }}
-                            data-testid={`archive-delete-${record.id}`}
-                            aria-label={`Hapus invoice ${record.noInvoice}`}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-red-700 bg-white hover:bg-red-50 border border-red-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Hapus</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        <td className="py-3 pl-2 pr-3.5 align-middle text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => onOpenInvoice(record)}
+                              data-testid={`archive-open-${record.id}`}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              <FolderOpen className="w-3 h-3" />
+                              <span>Buka / Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteError('');
+                                setDeleteTarget(record);
+                              }}
+                              data-testid={`archive-delete-${record.id}`}
+                              aria-label={`Hapus invoice ${record.noInvoice}`}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-red-700 bg-white hover:bg-red-50 border border-red-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Hapus</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
