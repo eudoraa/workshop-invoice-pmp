@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { CreateBillingView } from './components/CreateBillingView';
+import { DashboardView } from './components/DashboardView';
 import { FloatingCalculator } from './components/FloatingCalculator';
 import { InvoiceArchiveView } from './components/InvoiceArchiveView';
 import { InvoiceFormPanel } from './components/InvoiceFormPanel';
@@ -32,10 +33,15 @@ import {
   createInitialCalculatorState,
 } from './utils/calculatorLogic';
 import {
+  detectActiveDraft,
+  DraftMeta,
+} from './utils/dashboardLogic';
+import {
   ActivePage,
   InvoiceData,
   PkbData,
   SavedInvoiceRecord,
+  SheetsConnectionStatus,
   SpoExtractionResult,
   TemplateStyle,
 } from './types/invoice';
@@ -72,6 +78,24 @@ import { generatePkbPdf } from './utils/pkbPdfGenerator';
 const INVOICE_STORAGE_KEY = 'pmp_workshop_invoice_state_v1';
 const PKB_STORAGE_KEY = 'pmp_workshop_pkb_state_v1';
 const TEMPLATE_STYLE_STORAGE_KEY = 'pmp_workshop_template_style_v1';
+const DRAFT_META_STORAGE_KEY = 'pmp_workshop_draft_meta_v1';
+
+function loadSavedDraftMeta(): DraftMeta | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_META_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DraftMeta>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      type: parsed.type === 'PKB' ? 'PKB' : 'INVOICE',
+      updatedAt: Number(parsed.updatedAt) || Date.now(),
+      hasUnsavedInvoice: Boolean(parsed.hasUnsavedInvoice),
+      hasUnsavedPkb: Boolean(parsed.hasUnsavedPkb),
+    };
+  } catch {
+    return null;
+  }
+}
 
 function loadSavedTemplateStyle(): TemplateStyle {
   try {
@@ -122,7 +146,7 @@ function loadSavedPkbData(): PkbData {
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState<ActivePage>('INVOICE');
+  const [activePage, setActivePage] = useState<ActivePage>('DASHBOARD');
   const [mobileTab, setMobileTab] = useState<'FORM' | 'PREVIEW'>('FORM');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
@@ -138,6 +162,7 @@ export default function App() {
     loadSavedInvoiceData()
   );
   const [pkbData, setPkbData] = useState<PkbData>(() => loadSavedPkbData());
+  const [draftMeta, setDraftMeta] = useState<DraftMeta | null>(() => loadSavedDraftMeta());
   const [isSpoModalOpen, setIsSpoModalOpen] = useState<boolean>(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false);
   const [isDownloadConfirmOpen, setIsDownloadConfirmOpen] = useState<boolean>(false);
@@ -146,6 +171,7 @@ export default function App() {
   const [archivedInvoices, setArchivedInvoices] = useState<SavedInvoiceRecord[]>([]);
   const [isArchiveLoading, setIsArchiveLoading] = useState<boolean>(false);
   const [archiveError, setArchiveError] = useState<string>('');
+  const [sheetsStatus, setSheetsStatus] = useState<SheetsConnectionStatus>('offline');
   const [isSheetsSettingsModalOpen, setIsSheetsSettingsModalOpen] = useState<boolean>(false);
   const [editingInvoice, setEditingInvoice] = useState<SavedInvoiceRecord | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
@@ -177,6 +203,19 @@ export default function App() {
     }
   }, [pkbData]);
 
+  // Auto-save draftMeta to localStorage
+  useEffect(() => {
+    try {
+      if (draftMeta) {
+        localStorage.setItem(DRAFT_META_STORAGE_KEY, JSON.stringify(draftMeta));
+      } else {
+        localStorage.removeItem(DRAFT_META_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [draftMeta]);
+
   // Synchronize No PKB automatically ONLY when active preset is GoFleet (unless manually overridden)
   useEffect(() => {
     setPkbData((prev) =>
@@ -202,6 +241,7 @@ export default function App() {
     if (!activeUrl) {
       setArchivedInvoices([]);
       setArchiveError('');
+      setSheetsStatus('offline');
       return;
     }
     setIsArchiveLoading(true);
@@ -209,12 +249,14 @@ export default function App() {
     try {
       const list = await fetchSavedInvoices(activeUrl);
       setArchivedInvoices(list);
+      setSheetsStatus('ok');
     } catch (err: unknown) {
       const msg =
         err instanceof Error
           ? err.message
           : 'Gagal memuat Arsip Invoice dari Google Sheets.';
       setArchiveError(msg);
+      setSheetsStatus('offline');
       throw err;
     } finally {
       setIsArchiveLoading(false);
@@ -225,16 +267,21 @@ export default function App() {
   useEffect(() => {
     if (getConfiguredSheetUrl().url) {
       refreshArchive().catch(() => {
-        // Error state is stored in archiveError
+        // Error state is stored in archiveError & sheetsStatus='offline'
       });
+    } else {
+      setSheetsStatus('offline');
     }
   }, [refreshArchive]);
 
-  // Refresh archive automatically when entering Arsip or Buat Tagihan page if configured
+  // Refresh archive automatically when entering Dashboard, Arsip, or Buat Tagihan page if configured
   useEffect(() => {
-    if ((activePage === 'ARCHIVE' || activePage === 'BILLING') && getConfiguredSheetUrl().url) {
+    if (
+      (activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING') &&
+      getConfiguredSheetUrl().url
+    ) {
       refreshArchive().catch(() => {
-        // Error state is stored in archiveError
+        // Error state is stored in archiveError & sheetsStatus='offline'
       });
     }
   }, [activePage, refreshArchive]);
@@ -242,6 +289,37 @@ export default function App() {
   const invoiceTotals = useMemo(
     () => calculateInvoiceTotals(invoiceData),
     [invoiceData]
+  );
+
+  const activeDraft = useMemo(
+    () => detectActiveDraft(invoiceData, pkbData, draftMeta),
+    [invoiceData, pkbData, draftMeta]
+  );
+
+  const handleInvoiceFormChange = useCallback(
+    (nextInvoice: React.SetStateAction<InvoiceData>) => {
+      setInvoiceData(nextInvoice);
+      setDraftMeta((prev) => ({
+        type: 'INVOICE',
+        updatedAt: Date.now(),
+        hasUnsavedInvoice: true,
+        hasUnsavedPkb: prev?.hasUnsavedPkb ?? false,
+      }));
+    },
+    []
+  );
+
+  const handlePkbFormChange = useCallback(
+    (nextPkb: React.SetStateAction<PkbData>) => {
+      setPkbData(nextPkb);
+      setDraftMeta((prev) => ({
+        type: 'PKB',
+        updatedAt: Date.now(),
+        hasUnsavedInvoice: prev?.hasUnsavedInvoice ?? false,
+        hasUnsavedPkb: true,
+      }));
+    },
+    []
   );
 
   const targetFilename =
@@ -262,6 +340,12 @@ export default function App() {
     }
     setInvoiceData(plan.nextInvoice);
     setPkbData(plan.nextPkb);
+    setDraftMeta((prev) => ({
+      type: activePage === 'PKB' ? 'PKB' : 'INVOICE',
+      updatedAt: Date.now(),
+      hasUnsavedInvoice: plan.nextInvoice !== invoiceData ? true : (prev?.hasUnsavedInvoice ?? false),
+      hasUnsavedPkb: plan.nextPkb !== pkbData ? true : (prev?.hasUnsavedPkb ?? false),
+    }));
     setToastMessage(plan.toastMessage);
   };
 
@@ -270,6 +354,12 @@ export default function App() {
       const freshInvoice = createInitialInvoiceData();
       setInvoiceData(freshInvoice);
       setEditingInvoice(null);
+      setDraftMeta((prev) => ({
+        type: 'PKB',
+        updatedAt: Date.now(),
+        hasUnsavedInvoice: false,
+        hasUnsavedPkb: prev?.hasUnsavedPkb ?? false,
+      }));
       try {
         localStorage.removeItem(INVOICE_STORAGE_KEY);
       } catch {
@@ -279,6 +369,12 @@ export default function App() {
     } else {
       const freshPkb = createInitialPkbData();
       setPkbData(freshPkb);
+      setDraftMeta((prev) => ({
+        type: 'INVOICE',
+        updatedAt: Date.now(),
+        hasUnsavedInvoice: prev?.hasUnsavedInvoice ?? false,
+        hasUnsavedPkb: false,
+      }));
       try {
         localStorage.removeItem(PKB_STORAGE_KEY);
       } catch {
@@ -311,8 +407,7 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
-        activePage !== 'ARCHIVE' &&
-        activePage !== 'BILLING' &&
+        (activePage === 'INVOICE' || activePage === 'PKB') &&
         (e.metaKey || e.ctrlKey) &&
         e.key.toLowerCase() === 'p'
       ) {
@@ -365,8 +460,15 @@ export default function App() {
       });
       setArchivedInvoices((prev) => upsertSavedRecordLocally(prev, savedRecord, isEdit));
       setArchiveError('');
+      setSheetsStatus('ok');
       // Immediately reset editingInvoice to null so subsequent saves create a fresh record
       setEditingInvoice(null);
+      setDraftMeta((prev) => ({
+        type: 'PKB',
+        updatedAt: Date.now(),
+        hasUnsavedInvoice: false,
+        hasUnsavedPkb: prev?.hasUnsavedPkb ?? false,
+      }));
       generateAndDownloadInvoicePdf(invoiceData, templateStyle);
       setIsDownloadConfirmOpen(false);
       setToastMessage(
@@ -452,6 +554,11 @@ export default function App() {
         onOpenCalculatorMobile={handleOpenCalculatorMobile}
         activeClientName={invoiceData.namaKlien}
         archivedCount={archivedInvoices.length}
+        sheetsStatus={sheetsStatus}
+        onOpenSheetsSettings={() => {
+          setActivePage('ARCHIVE');
+          setIsSheetsSettingsModalOpen(true);
+        }}
       />
 
       {/* Kolom Kanan: Area Kerja Utama */}
@@ -470,7 +577,9 @@ export default function App() {
               <PanelLeft className="w-4 h-4" />
             </button>
             <h2 className="text-base font-bold text-[#213448] whitespace-nowrap">
-              {activePage === 'INVOICE'
+              {activePage === 'DASHBOARD'
+                ? 'Dashboard Operasional'
+                : activePage === 'INVOICE'
                 ? 'Buat Invoice'
                 : activePage === 'PKB'
                 ? 'Buat PKB (Perintah Kerja Bengkel)'
@@ -478,7 +587,7 @@ export default function App() {
                 ? 'Buat Tagihan'
                 : 'Arsip Invoice'}
             </h2>
-            {activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
+            {activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
               <span className="text-xs font-mono tabular-nums text-[#547792] truncate">
                 {activePage === 'BILLING'
                   ? `${archivedInvoices.filter((item) => !hasBillingStatus(item.statusTagihan)).length} belum direkap`
@@ -496,7 +605,7 @@ export default function App() {
           </div>
 
           {/* Tombol Aksi + Pemilih Template di Kanan Atas */}
-          {activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
+          {activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -582,7 +691,26 @@ export default function App() {
 
         {/* Workspace */}
         <main className="flex-1 p-5 lg:p-6">
-          {activePage === 'ARCHIVE' ? (
+          {activePage === 'DASHBOARD' ? (
+            <DashboardView
+              records={archivedInvoices}
+              isLoading={isArchiveLoading}
+              errorMessage={archiveError}
+              sheetsStatus={sheetsStatus}
+              activeDraft={activeDraft}
+              onResumeDraft={(draftType) => {
+                setActivePage(draftType);
+                setMobileTab('FORM');
+              }}
+              onOpenInvoice={handleOpenArchivedInvoice}
+              onNavigateToBilling={() => setActivePage('BILLING')}
+              onNavigateToCreateInvoice={() => setActivePage('INVOICE')}
+              onNavigateToArchiveSettings={() => {
+                setActivePage('ARCHIVE');
+                setIsSheetsSettingsModalOpen(true);
+              }}
+            />
+          ) : activePage === 'ARCHIVE' ? (
             <InvoiceArchiveView
               records={archivedInvoices}
               isLoading={isArchiveLoading}
@@ -655,7 +783,7 @@ export default function App() {
                   {activePage === 'INVOICE' ? (
                     <InvoiceFormPanel
                       data={invoiceData}
-                      onChange={setInvoiceData}
+                      onChange={handleInvoiceFormChange}
                       editingInvoiceNo={editingInvoice ? editingInvoice.noInvoice : null}
                       onExitEditMode={() => setEditingInvoice(null)}
                     />
@@ -664,7 +792,7 @@ export default function App() {
                       data={pkbData}
                       linkedNoInv={invoiceData.noInv}
                       activeInvoicePreset={invoiceData.presetId}
-                      onChange={setPkbData}
+                      onChange={handlePkbFormChange}
                     />
                   )}
                 </div>

@@ -5,12 +5,13 @@ import {
   ClipboardList,
   FileCheck2,
   FileText,
+  LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
   Wrench,
   X,
 } from 'lucide-react';
-import { ActivePage } from '../types/invoice';
+import { ActivePage, SheetsConnectionStatus } from '../types/invoice';
 
 interface SidebarProps {
   activePage: ActivePage;
@@ -24,6 +25,8 @@ interface SidebarProps {
   onOpenCalculatorMobile: () => void;
   activeClientName: string;
   archivedCount: number;
+  sheetsStatus: SheetsConnectionStatus;
+  onOpenSheetsSettings: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -38,7 +41,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenCalculatorMobile,
   activeClientName,
   archivedCount,
+  sheetsStatus,
+  onOpenSheetsSettings,
 }) => {
+  const isSheetsOk = sheetsStatus === 'ok';
+
   const renderSidebarContent = (expanded: boolean, isMobile: boolean) => (
     <>
       {/* Top Header & Navigation */}
@@ -51,7 +58,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           {expanded ? (
             <>
-              <div className="flex items-start gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectPage('DASHBOARD');
+                  if (isMobile) onCloseMobileDrawer();
+                }}
+                title="Buka Dashboard Operasional"
+                aria-label="CV PERKASA MANDIRI PUTRA — Buka Dashboard"
+                data-testid={isMobile ? 'mobile-sidebar-brand-btn' : 'sidebar-brand-btn'}
+                className="flex items-start gap-2.5 min-w-0 text-left rounded-lg -m-1 p-1 hover:bg-[#547792]/25 transition-colors cursor-pointer"
+              >
                 <div className="w-9 h-9 rounded-lg bg-[#547792]/25 border border-[#94B4C1]/40 flex items-center justify-center shrink-0 shadow-xs">
                   <Wrench className="w-4 h-4 text-[#EAE0CF]" />
                 </div>
@@ -63,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     Workshop Invoice System
                   </p>
                 </div>
-              </div>
+              </button>
 
               <button
                 type="button"
@@ -94,11 +111,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation Sections */}
         <nav
-          className={expanded ? 'p-4 space-y-5' : 'p-2.5 space-y-4'}
+          className={expanded ? 'p-4 space-y-4' : 'p-2.5 space-y-3.5'}
           aria-label="Navigasi Utama"
         >
+          {/* Standalone Top Menu: Dashboard */}
+          <div className="pb-4 border-b border-[#547792]/35">
+            <button
+              type="button"
+              onClick={() => {
+                onSelectPage('DASHBOARD');
+                if (isMobile) onCloseMobileDrawer();
+              }}
+              title="Dashboard"
+              aria-label="Dashboard"
+              aria-current={activePage === 'DASHBOARD' ? 'page' : undefined}
+              data-testid={isMobile ? 'mobile-sidebar-dashboard' : 'sidebar-dashboard'}
+              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+                expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
+              } ${
+                activePage === 'DASHBOARD'
+                  ? 'bg-[#547792] text-white shadow-xs'
+                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              {expanded && <span className="truncate">Dashboard</span>}
+            </button>
+          </div>
+
           {/* Section 1: MENU UTAMA */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {expanded && (
               <div className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-[#94B4C1] uppercase">
                 MENU UTAMA
@@ -171,7 +213,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {/* Section 2: TOOLS */}
-          <div className="pt-4 border-t border-[#547792]/35 space-y-2">
+          <div className="pt-4 border-t border-[#547792]/35 space-y-1.5">
             {expanded && (
               <div className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-[#94B4C1] uppercase">
                 TOOLS
@@ -252,23 +294,59 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
       </div>
 
-      {/* Bottom Indicator: Preset Tujuan Aktif */}
+      {/* Bottom Section: Preset Tujuan Aktif + Google Sheets Connection Status Pill */}
       {expanded ? (
-        <div className="p-4 m-3 rounded-lg bg-[#182736] border border-[#94B4C1]/30">
-          <div className="text-[11px] font-medium text-[#94B4C1]">
-            Preset Tujuan Aktif
+        <div className="p-3 space-y-2.5">
+          <div className="p-3.5 rounded-lg bg-[#182736] border border-[#94B4C1]/30">
+            <div className="text-[11px] font-medium text-[#94B4C1]">
+              Preset Tujuan Aktif
+            </div>
+            <div
+              className="mt-1 text-xs font-semibold text-[#EAE0CF] leading-snug break-words"
+              data-testid={isMobile ? 'mobile-sidebar-active-preset' : 'sidebar-active-preset'}
+            >
+              {activePage === 'PKB'
+                ? 'SOLUSI MOBILITAS BANGSA (Khusus GoFleet)'
+                : activeClientName}
+            </div>
           </div>
-          <div
-            className="mt-1 text-xs font-semibold text-[#EAE0CF] leading-snug break-words"
-            data-testid={isMobile ? 'mobile-sidebar-active-preset' : 'sidebar-active-preset'}
+
+          <button
+            type="button"
+            onClick={() => {
+              onOpenSheetsSettings();
+              if (isMobile) onCloseMobileDrawer();
+            }}
+            data-testid={isMobile ? 'mobile-sidebar-sheets-status' : 'sidebar-sheets-status'}
+            title={
+              isSheetsOk
+                ? 'Google Sheets terhubung dan berhasil mengambil data'
+                : 'Google Sheets belum terhubung atau gagal mengambil data — klik untuk pengaturan'
+            }
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#182736] hover:bg-[#1e3144] border border-[#94B4C1]/25 transition-colors cursor-pointer"
           >
-            {activePage === 'PKB'
-              ? 'SOLUSI MOBILITAS BANGSA (Khusus GoFleet)'
-              : activeClientName}
-          </div>
+            <span className="text-[11px] font-medium text-[#94B4C1]">
+              Status Cloud
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${
+                isSheetsOk
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                  : 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isSheetsOk ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+                aria-hidden="true"
+              />
+              <span>{isSheetsOk ? 'Sheets: OK' : 'Sheets: Offline'}</span>
+            </span>
+          </button>
         </div>
       ) : (
-        <div className="p-2.5 mb-2 flex justify-center">
+        <div className="p-2.5 mb-2 flex flex-col items-center gap-2">
           <div
             className="w-10 h-10 rounded-lg bg-[#182736] border border-[#94B4C1]/30 flex items-center justify-center text-[10px] font-bold text-[#EAE0CF]"
             title={`Preset Tujuan Aktif: ${
@@ -279,6 +357,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ? 'GF'
               : 'OLX'}
           </div>
+          <button
+            type="button"
+            onClick={onOpenSheetsSettings}
+            aria-label={isSheetsOk ? 'Sheets: OK' : 'Sheets: Offline'}
+            title={isSheetsOk ? 'Sheets: OK' : 'Sheets: Offline'}
+            className={`w-10 py-1 rounded-full text-[9px] font-bold border transition-colors cursor-pointer ${
+              isSheetsOk
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+            }`}
+          >
+            {isSheetsOk ? 'OK' : 'OFF'}
+          </button>
         </div>
       )}
     </>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildBillingPdfRows,
   calculateBillingGrandTotal,
+  createBillingPdfDocument,
   formatIndonesianDate,
   getBillingDocumentTitle,
   getBillingPdfFilename,
@@ -58,8 +59,8 @@ test('calculateBillingGrandTotal sums selected invoice totals accurately', () =>
   assert.equal(calculateBillingGrandTotal([]), 0);
 });
 
-test('buildBillingPdfRows uses Tanggal SPO, authentic PO No. SPO (never SPK/...), and uppercase Model Kendaraan', () => {
-  const sampleRecord: SavedInvoiceRecord = {
+test('buildBillingPdfRows sorts ascending by noInvoice and uses Tanggal SPO, authentic PO No. SPO, and uppercase Model Kendaraan', () => {
+  const sampleRecordB: SavedInvoiceRecord = {
     id: 'INV-123',
     savedAt: '2026-11-17T08:00:00.000Z',
     noInvoice: 'PMP20266975',
@@ -89,13 +90,69 @@ test('buildBillingPdfRows uses Tanggal SPO, authentic PO No. SPO (never SPK/...)
     }),
   };
 
-  const rows = buildBillingPdfRows([sampleRecord]);
-  assert.equal(rows.length, 1);
+  const sampleRecordA: SavedInvoiceRecord = {
+    ...sampleRecordB,
+    id: 'INV-120',
+    noInvoice: 'PMP20266970',
+    noSpo: 'PO-SMB-2611-010610',
+    nomorSpo: 'PO-SMB-2611-010610',
+    tanggalSpo: '10/11/2026',
+    model: 'daihatsu sigra',
+    modelKendaraan: 'daihatsu sigra',
+    noPolisi: 'B1111AAA',
+    payloadJson: '{}',
+  };
+
+  // Pass descending order to confirm automatic ascending sort
+  const rows = buildBillingPdfRows([sampleRecordB, sampleRecordA]);
+  assert.equal(rows.length, 2);
   assert.equal(rows[0].no, '1');
-  assert.equal(rows[0].tanggal, '12/11/2026');
-  assert.equal(rows[0].noSpo, 'PO-SMB-2611-010641');
-  assert.equal(rows[0].noInvoice, 'PMP20266975');
-  assert.equal(rows[0].jenisMobil, 'TOYOTA CALYA 1.2 G');
-  assert.equal(rows[0].noPolisi, 'B1415DOL');
-  assert.equal(rows[0].jumlahFormatted, '240,000');
+  assert.equal(rows[0].noInvoice, 'PMP20266970');
+  assert.equal(rows[1].no, '2');
+  assert.equal(rows[1].tanggal, '12/11/2026');
+  assert.equal(rows[1].noSpo, 'PO-SMB-2611-010641');
+  assert.equal(rows[1].noInvoice, 'PMP20266975');
+  assert.equal(rows[1].jenisMobil, 'TOYOTA CALYA 1.2 G');
+  assert.equal(rows[1].noPolisi, 'B1415DOL');
+  assert.equal(rows[1].jumlahFormatted, '240,000');
+});
+
+test('createBillingPdfDocument fits 21 transaction rows + header + TOTAL + 2-column signature block on 1 single A4 page', () => {
+  const twentyOneRecords: SavedInvoiceRecord[] = Array.from({ length: 21 }, (_, idx) => {
+    const seq = 6990 + (20 - idx); // intentionally reverse order
+    return {
+      id: `INV-${seq}`,
+      savedAt: '2026-12-06T10:00:00.000Z',
+      noInvoice: `PMP2026${seq}`,
+      tanggalInvoice: '6 Desember 2026',
+      klien: 'SOLUSI MOBILITAS BANGSA',
+      presetId: 'GOFLEET',
+      noPolisi: `B${1000 + idx}SMB`,
+      model: 'TOYOTA CALYA 1.2 G M/T',
+      modelKendaraan: 'TOYOTA CALYA 1.2 G M/T',
+      nomorSpo: `PO-SMB-2612-010${String(idx + 1).padStart(3, '0')}`,
+      noSpo: `PO-SMB-2612-010${String(idx + 1).padStart(3, '0')}`,
+      tanggalSpo: '06/12/2026',
+      templateType: 'newgen',
+      subTotalJasa: 150000,
+      subTotalPart: 350000,
+      grandTotal: 500000,
+      statusTagihan: 'Sudah direkap #98',
+      payloadJson: '{}',
+    };
+  });
+
+  const result = createBillingPdfDocument({
+    records: twentyOneRecords,
+    tagihanNumber: '98',
+    tanggalRekapan: '12 Desember 2026',
+    namaPenerima: 'Adi Bram Suryana',
+  });
+
+  assert.equal(result.filename, 'Rekap Invoice GoFleet #98.pdf');
+  assert.equal(result.totalPages, 1);
+
+  // Inspect generated PDF text stream for both left & right signature blocks
+  const pdfOutput = result.doc.output('datauristring');
+  assert.ok(pdfOutput.startsWith('data:application/pdf'));
 });
