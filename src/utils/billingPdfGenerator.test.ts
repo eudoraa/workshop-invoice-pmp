@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BILLING_PDF_SIGNATURE_GAP_MM,
+  BILLING_PDF_SIGNATURE_TOP_MARGIN_MM,
   buildBillingPdfRows,
   calculateBillingGrandTotal,
   createBillingPdfDocument,
@@ -117,7 +119,10 @@ test('buildBillingPdfRows sorts ascending by noInvoice and uses Tanggal SPO, aut
   assert.equal(rows[1].jumlahFormatted, '240,000');
 });
 
-test('createBillingPdfDocument fits 21 transaction rows + header + TOTAL + 2-column signature block on 1 single A4 page', () => {
+test('createBillingPdfDocument fits 21 transaction rows + header + TOTAL + spacious 24mm 2-column signature block on 1 single A4 page', () => {
+  assert.ok(BILLING_PDF_SIGNATURE_TOP_MARGIN_MM >= 5 && BILLING_PDF_SIGNATURE_TOP_MARGIN_MM <= 6);
+  assert.ok(BILLING_PDF_SIGNATURE_GAP_MM >= 22 && BILLING_PDF_SIGNATURE_GAP_MM <= 25);
+
   const twentyOneRecords: SavedInvoiceRecord[] = Array.from({ length: 21 }, (_, idx) => {
     const seq = 6990 + (20 - idx); // intentionally reverse order
     return {
@@ -151,8 +156,31 @@ test('createBillingPdfDocument fits 21 transaction rows + header + TOTAL + 2-col
 
   assert.equal(result.filename, 'Rekap Invoice GoFleet #98.pdf');
   assert.equal(result.totalPages, 1);
+  assert.equal(result.signatureLayout.blankSpaceMm, 24);
+  assert.equal(result.signatureLayout.leftNameY, result.signatureLayout.rightNameY);
+  assert.equal(result.signatureLayout.leftNameY - result.signatureLayout.roleLabelY, 24);
+  assert.ok(result.signatureLayout.bottomY <= 288.5);
 
-  // Inspect generated PDF text stream for both left & right signature blocks
+  // Even when all 21 rows wrap to 2 lines (long vehicle model names), everything still fits on 1 A4 page
+  const twentyOneWrappedRecords = twentyOneRecords.map((rec, idx) => ({
+    ...rec,
+    model: `TOYOTA AVANZA 1.5 G CVT TSS AUTOMATIC ${idx + 1}`,
+    modelKendaraan: `TOYOTA AVANZA 1.5 G CVT TSS AUTOMATIC ${idx + 1}`,
+  }));
+
+  const wrappedResult = createBillingPdfDocument({
+    records: twentyOneWrappedRecords,
+    tagihanNumber: '99',
+    tanggalRekapan: '12 Desember 2026',
+    namaPenerima: 'Adi Bram Suryana',
+  });
+
+  assert.equal(wrappedResult.totalPages, 1);
+  assert.equal(wrappedResult.signatureLayout.blankSpaceMm, 24);
+  assert.equal(wrappedResult.signatureLayout.leftNameY, wrappedResult.signatureLayout.rightNameY);
+  assert.ok(wrappedResult.signatureLayout.bottomY <= 288.5);
+
+  // Inspect generated PDF stream
   const pdfOutput = result.doc.output('datauristring');
   assert.ok(pdfOutput.startsWith('data:application/pdf'));
 });

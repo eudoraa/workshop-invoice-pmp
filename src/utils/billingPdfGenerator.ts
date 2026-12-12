@@ -158,17 +158,32 @@ export interface GenerateBillingPdfOptions {
   namaPenerima: string;
 }
 
+export const BILLING_PDF_SIGNATURE_TOP_MARGIN_MM = 5.5;
+export const BILLING_PDF_SIGNATURE_GAP_MM = 24;
+
+export interface BillingPdfSignatureLayout {
+  topMarginMm: number;
+  blankSpaceMm: number;
+  rightDateY: number;
+  roleLabelY: number;
+  leftNameY: number;
+  rightNameY: number;
+  bottomY: number;
+}
+
 export interface CreatedBillingPdf {
   doc: jsPDF;
   filename: string;
   totalPages: number;
+  signatureLayout: BillingPdfSignatureLayout;
 }
 
 /**
  * Builds the compact single-page-optimized A4 Portrait Vector PDF for Rekapan Tagihan:
  * - Automatically sorts invoices ascending by noInvoice
- * - Compact vertical rhythm (margins ~9mm, 7.5pt table body, 1.5mm vertical cell padding)
- *   so up to 21 transaction rows + header + TOTAL + 2-column signature block fit cleanly on 1 A4 page
+ * - Compact vertical rhythm (margins 8.5mm, 7.5pt table body, 1.3mm vertical cell padding)
+ *   so up to 21 transaction rows + header + TOTAL + spacious 2-column signature block (24mm gap)
+ *   fit cleanly on 1 A4 page
  * - 2-column bottom signature block: Left (Yang Menerima + dotted line) & Right (Jakarta date + Mengetahui + signer name)
  */
 export function createBillingPdfDocument(options: GenerateBillingPdfOptions): CreatedBillingPdf {
@@ -190,8 +205,8 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
   const pageWidth = 210;
   const pageHeight = 297;
   const marginX = 12;
-  const marginTop = 9;
-  const marginBottom = 9;
+  const marginTop = 8.5;
+  const marginBottom = 8.5;
   const contentWidth = pageWidth - marginX * 2; // 186mm
   const centerX = pageWidth / 2; // 105mm
 
@@ -199,33 +214,33 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
   doc.setDrawColor(0, 0, 0);
 
   // =========================================================================
-  // 1. KOP SURAT KIRI ATAS (RINGKAS AGAR 21 BARIS MUAT 1 HALAMAN A4)
+  // 1. KOP SURAT KIRI ATAS (RINGKAS AGAR 21 BARIS + TTD LUAS MUAT 1 HALAMAN A4)
   // =========================================================================
   doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX, marginTop, 15, 7.5);
 
-  let y = marginTop + 10.5;
+  let y = marginTop + 10.2;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.2);
   doc.text(BILLING_COMPANY_HEADER.name, marginX, y);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
-  y += 3.2;
+  y += 3.1;
   doc.text(BILLING_COMPANY_HEADER.addressLine1, marginX, y);
-  y += 3.1;
+  y += 3.0;
   doc.text(BILLING_COMPANY_HEADER.addressLine2, marginX, y);
-  y += 3.1;
+  y += 3.0;
   doc.text(BILLING_COMPANY_HEADER.phone, marginX, y);
 
   // =========================================================================
   // 2. JUDUL TENGAH (BOLD)
   // =========================================================================
-  y += 6.2;
+  y += 5.8;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.2);
+  doc.setFontSize(10);
   doc.text(docTitle, centerX, y, { align: 'center' });
 
-  y += 4.2;
+  y += 3.8;
 
   // =========================================================================
   // 3. TABEL RINCIAN 7 KOLOM (GARIS BORDER PENUH, PADAT 21 BARIS / 1 HALAMAN)
@@ -249,7 +264,7 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
   }
 
   const drawTableHeader = (startY: number): number => {
-    const headerH = 6.8;
+    const headerH = 6.5;
     doc.setLineWidth(0.3);
     doc.setFillColor(242, 244, 247);
     doc.rect(marginX, startY, contentWidth, headerH, 'FD');
@@ -259,7 +274,7 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
     cols.forEach((col, i) => {
       const x = colXs[i];
       doc.rect(x, startY, col.width, headerH);
-      doc.text(col.label, x + col.width / 2, startY + 4.5, { align: 'center' });
+      doc.text(col.label, x + col.width / 2, startY + 4.3, { align: 'center' });
     });
 
     return startY + headerH;
@@ -267,12 +282,12 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
 
   y = drawTableHeader(y);
 
-  // Body rows (compact rhythm: 7.5pt font, 1.5mm vertical padding, 3.2mm line height)
+  // Body rows (compact rhythm: 7.5pt font, 1.3mm vertical padding, 3.1mm line height)
   const bodyFontSize = 7.5;
-  const lineHeight = 3.2;
-  const padY = 1.5;
+  const lineHeight = 3.1;
+  const padY = 1.3;
   const padX = 1.4;
-  const minRowH = 6.2;
+  const minRowH = 5.8;
   const pdfRows = buildBillingPdfRows(sortedRecords);
 
   pdfRows.forEach((row) => {
@@ -294,7 +309,7 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
     const rowH = Math.max(minRowH, maxLines * lineHeight + padY * 2);
 
     // Only break page if row would overflow bottom margin
-    if (y + rowH > pageHeight - marginBottom - 8) {
+    if (y + rowH > pageHeight - marginBottom - 7) {
       doc.addPage();
       y = marginTop;
       y = drawTableHeader(y);
@@ -316,19 +331,19 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
     doc.text(row.tanggal, colXs[1] + cols[1].width / 2, singleLineBaselineY, { align: 'center' });
 
     // 3. NO. SPO
-    const spoStartY = y + (rowH - spoLines.length * lineHeight) / 2 + 2.4;
+    const spoStartY = y + (rowH - spoLines.length * lineHeight) / 2 + 2.3;
     doc.text(spoLines, colXs[2] + padX, spoStartY);
 
     // 4. NO. INVOICE
-    const invStartY = y + (rowH - invLines.length * lineHeight) / 2 + 2.4;
+    const invStartY = y + (rowH - invLines.length * lineHeight) / 2 + 2.3;
     doc.text(invLines, colXs[3] + cols[3].width / 2, invStartY, { align: 'center' });
 
     // 5. JENIS MOBIL (UPPERCASE)
-    const mobilStartY = y + (rowH - mobilLines.length * lineHeight) / 2 + 2.4;
+    const mobilStartY = y + (rowH - mobilLines.length * lineHeight) / 2 + 2.3;
     doc.text(mobilLines, colXs[4] + padX, mobilStartY);
 
     // 6. NO. POLISI (UPPERCASE)
-    const nopolStartY = y + (rowH - nopolLines.length * lineHeight) / 2 + 2.4;
+    const nopolStartY = y + (rowH - nopolLines.length * lineHeight) / 2 + 2.3;
     doc.text(nopolLines, colXs[5] + cols[5].width / 2, nopolStartY, { align: 'center' });
 
     // 7. JUMLAH (Rp left, number right)
@@ -343,7 +358,7 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
   // =========================================================================
   // 4. BARIS TOTAL DI BAWAH TABEL (BOLD, BORDER PENUH)
   // =========================================================================
-  const totalRowH = 7.2;
+  const totalRowH = 6.8;
   if (y + totalRowH > pageHeight - marginBottom) {
     doc.addPage();
     y = marginTop;
@@ -355,7 +370,7 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
   doc.rect(marginX, y, labelSpanWidth, totalRowH, 'FD');
   doc.rect(colXs[6], y, cols[6].width, totalRowH, 'FD');
 
-  const totalBaselineY = y + totalRowH / 2 + 1.1;
+  const totalBaselineY = y + totalRowH / 2 + 1.05;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.2);
   doc.text('TOTAL', marginX + labelSpanWidth / 2, totalBaselineY, { align: 'center' });
@@ -367,24 +382,25 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
   y += totalRowH;
 
   // =========================================================================
-  // 5. BLOK TANDA TANGAN 2 KOLOM SEJAJAR (KIRI: YANG MENERIMA, KANAN: MENGETAHUI)
+  // 5. BLOK TANDA TANGAN 2 KOLOM SEJAJAR (RUANG TTD & STEMPEL 24mm / ~85-90px)
   // =========================================================================
-  const sigTopGap = 7;
-  const sigHeaderHeight = 8.2; // 2 text lines on right side
-  const sigBlankSpace = 14; // ~14mm (~50px) blank area for signatures
-  const sigTotalNeeded = sigTopGap + sigHeaderHeight + sigBlankSpace + 5;
+  const sigTopMargin = BILLING_PDF_SIGNATURE_TOP_MARGIN_MM; // 5.5mm (~20px) dari border bawah TOTAL
+  const firstLineCapHeight = 2.8; // tinggi huruf ~8.2pt agar jarak visual bersih 5.5mm
+  const roleLabelOffset = 4.2; // jarak Jakarta, [Tanggal] -> Mengetahui,
+  const sigBlankSpace = BILLING_PDF_SIGNATURE_GAP_MM; // 24mm (~88px) ruang kosong TTD & stempel
+  const bottomDescent = 2.0;
+  const sigTotalNeeded =
+    sigTopMargin + firstLineCapHeight + roleLabelOffset + sigBlankSpace + bottomDescent;
 
   if (y + sigTotalNeeded > pageHeight - marginBottom) {
     doc.addPage();
-    y = marginTop + 6;
-  } else {
-    y += sigTopGap;
+    y = marginTop + 4;
   }
 
   const leftSigCenterX = marginX + 42; // 54mm
   const rightSigCenterX = pageWidth - marginX - 42; // 156mm
-  const rightDateY = y;
-  const roleLabelY = y + 4.2;
+  const rightDateY = y + sigTopMargin + firstLineCapHeight;
+  const roleLabelY = rightDateY + roleLabelOffset;
   const nameLineY = roleLabelY + sigBlankSpace;
 
   doc.setFont('helvetica', 'normal');
@@ -405,6 +421,15 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
     doc,
     filename,
     totalPages: doc.getNumberOfPages(),
+    signatureLayout: {
+      topMarginMm: sigTopMargin,
+      blankSpaceMm: sigBlankSpace,
+      rightDateY,
+      roleLabelY,
+      leftNameY: nameLineY,
+      rightNameY: nameLineY,
+      bottomY: nameLineY + bottomDescent,
+    },
   };
 }
 
