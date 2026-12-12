@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { ClientPresetId, SavedInvoiceRecord } from '../types/invoice';
+import { generateBillingExcel } from '../utils/billingExcelGenerator';
 import {
   calculateBillingGrandTotal,
   DEFAULT_BILLING_RECIPIENT,
@@ -79,6 +80,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
 
   // Detail modal state (Daftar Rekapan Dibuat tab)
   const [detailRecap, setDetailRecap] = useState<BillingRecapGroup | null>(null);
+  const [exportingExcelTagihan, setExportingExcelTagihan] = useState<string | null>(null);
 
   const selectAllCheckboxRef = useRef<HTMLInputElement | null>(null);
 
@@ -223,6 +225,16 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
       tanggalRekapan: formatIndonesianDate(),
       namaPenerima: DEFAULT_BILLING_RECIPIENT,
     });
+  };
+
+  const handleDownloadRecapExcel = async (recap: BillingRecapGroup) => {
+    if (exportingExcelTagihan) return;
+    setExportingExcelTagihan(recap.tagihanNumber);
+    try {
+      await generateBillingExcel(recap.records, recap.tagihanNumber, formatIndonesianDate());
+    } finally {
+      setExportingExcelTagihan(null);
+    }
   };
 
   const handleSubmitBillingPdf = async (e: React.FormEvent) => {
@@ -876,6 +888,21 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                               <FileDown className="w-3.5 h-3.5" />
                               <span>Download PDF</span>
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadRecapExcel(recap)}
+                              disabled={exportingExcelTagihan === recap.tagihanNumber}
+                              data-testid={`recap-download-excel-btn-${recap.tagihanNumber}`}
+                              aria-label={`Download Excel Rekapan ${recap.label}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                            >
+                              {exportingExcelTagihan === recap.tagihanNumber ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <FileSpreadsheet className="w-3.5 h-3.5" />
+                              )}
+                              <span>Download Excel</span>
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -1050,10 +1077,24 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   type="button"
                   onClick={() => handleRedownloadRecapPdf(detailRecap)}
                   data-testid="recap-detail-download-pdf-btn"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <FileDown className="w-3.5 h-3.5" />
                   <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadRecapExcel(detailRecap)}
+                  disabled={exportingExcelTagihan === detailRecap.tagihanNumber}
+                  data-testid="recap-detail-download-excel-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                >
+                  {exportingExcelTagihan === detailRecap.tagihanNumber ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                  )}
+                  <span>Download Excel</span>
                 </button>
               </div>
             </div>
