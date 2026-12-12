@@ -69,6 +69,17 @@ export const SpoModal: React.FC<SpoModalProps> = ({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isReadingPdf && !isExtractingAi) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isReadingPdf, isExtractingAi, onClose]);
+
   if (!isOpen) return null;
 
   const runGeminiExtraction = async (
@@ -231,16 +242,16 @@ export const SpoModal: React.FC<SpoModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 bg-[#213448]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="no-print fixed inset-0 z-50 bg-[#213448]/60 flex items-center justify-center p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="spo-modal-title"
     >
-      <div className="bg-white rounded-2xl border border-[#94B4C1]/40 shadow-xl w-full max-w-3xl overflow-hidden my-8">
+      <div className="bg-white rounded-2xl border border-[#547792]/35 shadow-xl w-full max-w-3xl overflow-hidden my-8">
         {/* Modal Header */}
         <div className="px-6 py-4 bg-[#213448] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <FileText className="w-5 h-5 text-[#EAE0CF]" />
+            <FileText className="w-5 h-5 text-[#EAE0CF]" aria-hidden="true" />
             <h2 id="spo-modal-title" className="text-base font-bold">
               Ekstraksi Otomatis Dokumen SPO / PO
             </h2>
@@ -249,25 +260,25 @@ export const SpoModal: React.FC<SpoModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup Modal Ekstraksi SPO"
-            className="p-1.5 rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer"
+            className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Modal Body */}
         <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
           {/* File Upload Dropzone */}
-          <div className="p-4 rounded-xl bg-[#F7F5F0] border border-dashed border-[#94B4C1] hover:border-[#547792] transition-colors flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-[#F7F5F0] border border-dashed border-[#547792]/60 hover:border-[#213448] transition-colors flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-[#EAE0CF] text-[#213448] flex items-center justify-center shrink-0">
-                <FileUp className="w-5 h-5" />
+                <FileUp className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
                 <div className="text-sm font-bold text-[#213448]">
                   Unggah File PDF atau Gambar SPO / PO
                 </div>
-                <p className="text-xs text-[#547792] mt-0.5">
+                <p className="text-xs text-[#3E5C73] mt-0.5">
                   Mendukung format dokumen SPO GoFleet (PT Solusi Mobilitas Bangsa) &
                   SPO OLXMobbi (PT. Serasi Mitra Mobil)
                 </p>
@@ -285,7 +296,7 @@ export const SpoModal: React.FC<SpoModalProps> = ({
               />
               <label
                 htmlFor="spo-file-upload"
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg cursor-pointer transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg cursor-pointer transition-colors whitespace-nowrap"
               >
                 Pilih File SPO
               </label>
@@ -294,23 +305,23 @@ export const SpoModal: React.FC<SpoModalProps> = ({
                   type="button"
                   onClick={resetModalState}
                   aria-label="Bersihkan File SPO"
-                  className="p-2 text-[#547792] hover:text-red-600 hover:bg-red-50 rounded-lg border border-[#94B4C1]/60 transition-colors cursor-pointer"
+                  className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center text-[#3E5C73] hover:text-red-700 hover:bg-red-50 rounded-lg border border-[#547792]/45 transition-colors cursor-pointer"
                   title="Bersihkan File & Teks"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               )}
             </div>
           </div>
 
           {selectedFileName && (
-            <div className="flex items-center justify-between px-3.5 py-2 rounded-lg bg-[#EAE0CF]/45 border border-[#94B4C1]/60 text-xs text-[#213448]">
+            <div className="flex items-center justify-between px-3.5 py-2 rounded-lg bg-[#EAE0CF]/55 border border-[#547792]/40 text-xs text-[#213448]">
               <span className="font-medium truncate">
                 File terpilih: <strong>{selectedFileName}</strong>
               </span>
               {(isReadingPdf || isExtractingAi) && (
-                <span className="inline-flex items-center gap-1.5 text-[#547792] font-semibold">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span className="inline-flex items-center gap-1.5 text-[#3E5C73] font-semibold">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                   {isReadingPdf ? 'Membaca baris PDF...' : 'Mengekstrak dengan AI...'}
                 </span>
               )}
@@ -319,7 +330,7 @@ export const SpoModal: React.FC<SpoModalProps> = ({
 
           {/* Raw Text Area for Instant Local Parsing or Inspection */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
               <label
                 htmlFor="spo-raw-textarea"
                 className="text-xs font-semibold text-[#213448]"
@@ -330,12 +341,12 @@ export const SpoModal: React.FC<SpoModalProps> = ({
                 type="button"
                 disabled={isExtractingAi || (!rawText.trim() && !fileBase64)}
                 onClick={() => runGeminiExtraction(rawText, fileBase64, fileMimeType)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-[#213448] bg-[#94B4C1]/20 hover:bg-[#94B4C1]/35 border border-[#94B4C1]/60 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] sm:min-h-0 sm:py-1 text-xs font-semibold text-[#213448] bg-[#94B4C1]/25 hover:bg-[#94B4C1]/40 border border-[#547792]/45 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
               >
                 {isExtractingAi ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
                 <span>Ekstrak Cerdas AI</span>
               </button>
@@ -346,13 +357,13 @@ export const SpoModal: React.FC<SpoModalProps> = ({
               value={rawText}
               onChange={(e) => handleRawTextChange(e.target.value)}
               placeholder="Tempelkan teks dari dokumen SPO GoFleet atau OLXMobbi di sini, atau unggah file PDF di atas..."
-              className="w-full p-3 text-xs font-mono text-[#213448] bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg focus:bg-white focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+              className="w-full p-3 text-xs font-mono text-[#213448] bg-[#F7F5F0] border border-[#547792]/50 rounded-lg focus:bg-white focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
             />
           </div>
 
           {errorMessage && (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -360,17 +371,17 @@ export const SpoModal: React.FC<SpoModalProps> = ({
           {/* Preview Hasil Pembacaan SPO */}
           {hasValidExtraction && parsedResult && (
             <div
-              className="p-4 rounded-xl bg-[#F7F5F0] border border-[#94B4C1]/50 space-y-4"
+              className="p-4 rounded-xl bg-[#F7F5F0] border border-[#547792]/40 space-y-4"
               data-testid="spo-extraction-preview"
             >
-              <div className="flex items-center justify-between border-b border-[#EAE0CF] pb-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAE0CF] pb-2.5">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
                   <span className="text-xs font-bold text-[#213448]">
                     Hasil Pembacaan Dokumen SPO
                   </span>
                 </div>
-                <span className="text-xs font-semibold text-[#547792]">
+                <span className="text-xs font-semibold text-[#3E5C73]">
                   Preset Terdeteksi:{' '}
                   {parsedResult.presetId === 'GOFLEET'
                     ? 'SOLUSI MOBILITAS BANGSA (GoFleet)'
@@ -381,26 +392,26 @@ export const SpoModal: React.FC<SpoModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-2.5 bg-white rounded-lg border border-[#94B4C1]/40">
-                  <div className="text-[10px] text-[#547792]">No. Polisi</div>
+                <div className="p-2.5 bg-white rounded-lg border border-[#547792]/35">
+                  <div className="text-[11px] text-[#3E5C73]">No. Polisi</div>
                   <div className="font-bold text-[#213448] mt-0.5">
                     {parsedResult.noPolisi || '-'}
                   </div>
                 </div>
-                <div className="p-2.5 bg-white rounded-lg border border-[#94B4C1]/40">
-                  <div className="text-[10px] text-[#547792]">Model Kendaraan</div>
+                <div className="p-2.5 bg-white rounded-lg border border-[#547792]/35">
+                  <div className="text-[11px] text-[#3E5C73]">Model Kendaraan</div>
                   <div className="font-bold text-[#213448] mt-0.5">
                     {parsedResult.model || '-'}
                   </div>
                 </div>
-                <div className="p-2.5 bg-white rounded-lg border border-[#94B4C1]/40">
-                  <div className="text-[10px] text-[#547792]">Tahun</div>
+                <div className="p-2.5 bg-white rounded-lg border border-[#547792]/35">
+                  <div className="text-[11px] text-[#3E5C73]">Tahun</div>
                   <div className="font-bold text-[#213448] mt-0.5">
                     {invoiceYear || '(Ikuti Tahun Invoice)'}
                   </div>
                 </div>
-                <div className="p-2.5 bg-white rounded-lg border border-[#94B4C1]/40">
-                  <div className="text-[10px] text-[#547792]">Nomor SPO</div>
+                <div className="p-2.5 bg-white rounded-lg border border-[#547792]/35">
+                  <div className="text-[11px] text-[#3E5C73]">Nomor SPO</div>
                   <div className="font-bold text-[#213448] mt-0.5 break-all">
                     {parsedResult.nomorSpo || '-'}
                   </div>
@@ -409,12 +420,12 @@ export const SpoModal: React.FC<SpoModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 {/* Jasa Preview */}
-                <div className="p-3 bg-white rounded-lg border border-[#94B4C1]/40">
+                <div className="p-3 bg-white rounded-lg border border-[#547792]/35">
                   <div className="font-bold text-[#213448] mb-2">
                     List Jasa ({parsedResult.jasaList.length} item)
                   </div>
                   {parsedResult.jasaList.length === 0 ? (
-                    <div className="text-[#94B4C1]">Tidak ada item jasa</div>
+                    <div className="text-[#526A7E]">Tidak ada item jasa</div>
                   ) : (
                     <ul className="space-y-1.5">
                       {parsedResult.jasaList.map((it, idx) => (
@@ -433,12 +444,12 @@ export const SpoModal: React.FC<SpoModalProps> = ({
                 </div>
 
                 {/* Sparepart Preview */}
-                <div className="p-3 bg-white rounded-lg border border-[#94B4C1]/40">
+                <div className="p-3 bg-white rounded-lg border border-[#547792]/35">
                   <div className="font-bold text-[#213448] mb-2">
                     List Sparepart ({parsedResult.sparepartList.length} item)
                   </div>
                   {parsedResult.sparepartList.length === 0 ? (
-                    <div className="text-[#94B4C1]">Tidak ada item sparepart</div>
+                    <div className="text-[#526A7E]">Tidak ada item sparepart</div>
                   ) : (
                     <ul className="space-y-1.5">
                       {parsedResult.sparepartList.map((it, idx) => (
@@ -461,11 +472,11 @@ export const SpoModal: React.FC<SpoModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 bg-[#F7F5F0] border-t border-[#94B4C1]/40 flex items-center justify-end gap-3">
+        <div className="px-6 py-4 bg-[#F7F5F0] border-t border-[#547792]/30 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#94B4C1] rounded-lg transition-colors cursor-pointer"
+            className="px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/55 rounded-lg transition-colors cursor-pointer"
           >
             Batal
           </button>
@@ -473,7 +484,7 @@ export const SpoModal: React.FC<SpoModalProps> = ({
             type="button"
             disabled={!hasValidExtraction}
             onClick={handleApply}
-            className="px-5 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] disabled:bg-[#94B4C1]/40 disabled:text-[#213448]/50 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
+            className="px-5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] disabled:bg-[#94B4C1]/40 disabled:text-[#213448]/60 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
           >
             Terapkan ke Form Invoice
           </button>

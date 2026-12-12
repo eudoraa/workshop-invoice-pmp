@@ -235,6 +235,21 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
+  useEffect(() => {
+    if (!isDownloadConfirmOpen && !isResetConfirmOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isDownloadConfirmOpen && !isSavingAndDownloading) {
+        setIsDownloadConfirmOpen(false);
+        setDownloadModalError('');
+      } else if (isResetConfirmOpen) {
+        setIsResetConfirmOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDownloadConfirmOpen, isSavingAndDownloading, isResetConfirmOpen]);
+
   // Cloud archive fetch helper
   const refreshArchive = useCallback(async (overrideUrl?: string) => {
     const activeUrl = (overrideUrl ?? getConfiguredSheetUrl().url).trim();
@@ -564,7 +579,7 @@ export default function App() {
       {/* Kolom Kanan: Area Kerja Utama */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="no-print sticky top-0 z-30 bg-white border-b border-[#94B4C1]/40 px-4 lg:px-5 py-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
+        <header className="no-print sticky top-0 z-30 bg-white border-b border-[#547792]/30 px-4 lg:px-5 py-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -572,30 +587,34 @@ export default function App() {
               aria-label={isSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
               title={isSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
               data-testid="topbar-sidebar-toggle"
-              className="p-1.5 rounded-lg text-[#547792] hover:text-[#213448] hover:bg-[#EAE0CF]/40 border border-[#94B4C1]/50 transition-colors shrink-0 cursor-pointer"
+              className="p-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:p-1.5 flex items-center justify-center rounded-lg text-[#3E5C73] hover:text-[#213448] hover:bg-[#EAE0CF]/40 border border-[#547792]/45 transition-colors shrink-0 cursor-pointer"
             >
-              <PanelLeft className="w-4 h-4" />
+              <PanelLeft className="w-4 h-4" aria-hidden="true" />
             </button>
-            <h2 className="text-base font-bold text-[#213448] whitespace-nowrap">
-              {activePage === 'DASHBOARD'
-                ? 'Dashboard Operasional'
-                : activePage === 'INVOICE'
-                ? 'Buat Invoice'
-                : activePage === 'PKB'
-                ? 'Buat PKB (Perintah Kerja Bengkel)'
-                : activePage === 'BILLING'
-                ? 'Buat Tagihan'
-                : 'Arsip Invoice'}
-            </h2>
+            {activePage === 'DASHBOARD' ? (
+              <div className="text-base font-bold text-[#213448] whitespace-nowrap">
+                Dashboard Operasional
+              </div>
+            ) : (
+              <h1 className="text-base font-bold text-[#213448] whitespace-nowrap">
+                {activePage === 'INVOICE'
+                  ? 'Buat Invoice'
+                  : activePage === 'PKB'
+                  ? 'Buat PKB (Perintah Kerja Bengkel)'
+                  : activePage === 'BILLING'
+                  ? 'Buat Tagihan'
+                  : 'Arsip Invoice'}
+              </h1>
+            )}
             {activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
-              <span className="text-xs font-mono tabular-nums text-[#547792] truncate">
+              <span className="text-xs font-mono tabular-nums text-[#3E5C73] truncate">
                 {activePage === 'BILLING'
                   ? `${archivedInvoices.filter((item) => !hasBillingStatus(item.statusTagihan)).length} belum direkap`
                   : `${archivedInvoices.length} dokumen tersimpan`}
               </span>
             ) : (
               <span
-                className="text-xs font-mono bg-[#EAE0CF]/50 text-[#213448] px-2.5 py-1 rounded-md border border-[#94B4C1]/30 truncate"
+                className="text-xs font-mono bg-[#EAE0CF]/55 text-[#213448] px-2.5 py-1 rounded-md border border-[#547792]/35 truncate"
                 data-testid="topbar-target-filename"
                 title={targetFilename}
               >
@@ -610,9 +629,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActivePage('INVOICE')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5" />
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Buat Invoice</span>
               </button>
             </div>
@@ -621,21 +640,21 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsSpoModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#EAE0CF] bg-[#213448] hover:bg-[#547792] hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#EAE0CF] bg-[#213448] hover:bg-[#547792] hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <FileSearch className="w-3.5 h-3.5" />
+                <FileSearch className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Ekstrak SPO</span>
               </button>
 
-              {/* Pemilih Template Desain (Default vs New Gen) tepat di sebelah Reset Form */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-[#94B4C1] hover:bg-[#EAE0CF]/30 rounded-lg transition-colors shrink-0">
-                <LayoutTemplate className="w-3.5 h-3.5 text-[#547792] shrink-0" />
+              {/* Pemilih Template Desain (Default vs New Gen) */}
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] sm:min-h-0 bg-white border border-[#547792]/55 hover:bg-[#EAE0CF]/30 rounded-lg transition-colors shrink-0">
+                <LayoutTemplate className="w-3.5 h-3.5 text-[#3E5C73] shrink-0" aria-hidden="true" />
                 <select
                   aria-label="Template Desain"
                   data-testid="template-style-select"
                   value={templateStyle}
                   onChange={(e) => setTemplateStyle(parseTemplateStyle(e.target.value))}
-                  className="text-xs font-semibold text-[#213448] bg-transparent focus:outline-none cursor-pointer pr-0.5"
+                  className="text-xs font-semibold text-[#213448] bg-transparent rounded focus-visible:outline-2 focus-visible:outline-[#213448] cursor-pointer pr-0.5"
                 >
                   <option value="default">Default</option>
                   <option value="newgen">New Gen</option>
@@ -645,18 +664,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsResetConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#94B4C1] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#547792]/55 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Reset Form</span>
               </button>
 
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#94B4C1] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#547792]/55 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5" />
+                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Cetak Printer</span>
               </button>
 
@@ -664,9 +683,9 @@ export default function App() {
                 type="button"
                 onClick={handleDownloadPdfClick}
                 data-testid="topbar-download-pdf-btn"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
                   {activePage === 'INVOICE'
                     ? 'Download PDF Invoice'
@@ -739,7 +758,7 @@ export default function App() {
             <>
               {/* Tab Switcher Mobile (Form Input / Preview A4) */}
               <div
-                className="no-print xl:hidden grid grid-cols-2 gap-2 mb-5 p-1 rounded-xl bg-white border border-[#94B4C1]/40 shadow-xs"
+                className="no-print xl:hidden grid grid-cols-2 gap-2 mb-5 p-1 rounded-xl bg-white border border-[#547792]/35 shadow-xs"
                 role="tablist"
                 aria-label="Tampilan Mobile"
               >
@@ -749,10 +768,10 @@ export default function App() {
                   aria-selected={mobileTab === 'FORM'}
                   data-testid="mobile-tab-form"
                   onClick={() => setMobileTab('FORM')}
-                  className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-2.5 min-h-[44px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     mobileTab === 'FORM'
                       ? 'bg-[#213448] text-white'
-                      : 'bg-[#EAE0CF]/40 text-[#213448] hover:bg-[#EAE0CF]/70'
+                      : 'bg-[#EAE0CF]/45 text-[#213448] hover:bg-[#EAE0CF]/75'
                   }`}
                 >
                   Form Input
@@ -763,10 +782,10 @@ export default function App() {
                   aria-selected={mobileTab === 'PREVIEW'}
                   data-testid="mobile-tab-preview"
                   onClick={() => setMobileTab('PREVIEW')}
-                  className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-2.5 min-h-[44px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     mobileTab === 'PREVIEW'
                       ? 'bg-[#213448] text-white'
-                      : 'bg-[#EAE0CF]/40 text-[#213448] hover:bg-[#EAE0CF]/70'
+                      : 'bg-[#EAE0CF]/45 text-[#213448] hover:bg-[#EAE0CF]/75'
                   }`}
                 >
                   Preview A4
@@ -810,7 +829,7 @@ export default function App() {
                           ? 'Live Preview Kertas A4 Invoice (Identik Cetak & PDF Vektor)'
                           : 'Live Preview Kertas A4 PKB (Identik Cetak & PDF Vektor)'}
                       </span>
-                      <span className="text-xs font-mono text-[#547792] tabular-nums">
+                      <span className="text-xs font-mono text-[#3E5C73] tabular-nums">
                         210mm × 297mm
                       </span>
                     </div>
@@ -863,20 +882,20 @@ export default function App() {
       {/* Modal Konfirmasi Download PDF Invoice */}
       {isDownloadConfirmOpen && (
         <div
-          className="no-print fixed inset-0 z-50 bg-[#213448]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="download-confirm-title"
           data-testid="download-confirm-modal"
         >
-          <div className="bg-white rounded-2xl border border-[#94B4C1]/40 shadow-xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#547792]/35 shadow-xl w-full max-w-md overflow-hidden">
             {/* Header Modal */}
             <div className="px-6 py-4 bg-[#213448] text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Download className="w-4 h-4 text-[#EAE0CF]" />
-                <h3 id="download-confirm-title" className="text-sm font-bold">
+                <Download className="w-4 h-4 text-[#EAE0CF]" aria-hidden="true" />
+                <h2 id="download-confirm-title" className="text-sm font-bold">
                   Download PDF Invoice
-                </h3>
+                </h2>
               </div>
               <button
                 type="button"
@@ -887,22 +906,22 @@ export default function App() {
                 }}
                 aria-label="Tutup Pop-up Download"
                 data-testid="download-modal-close-btn"
-                className="p-1.5 rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors disabled:opacity-40 cursor-pointer"
+                className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors disabled:opacity-40 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             {/* Body Ringkasan Dokumen */}
             <div className="p-6 space-y-4">
-              <p className="text-xs text-[#547792] leading-relaxed">
+              <p className="text-xs text-[#3E5C73] leading-relaxed">
                 Pilih apakah dokumen invoice ini akan disimpan ke Arsip Google Sheets terlebih
                 dahulu atau langsung diunduh sebagai PDF.
               </p>
 
-              <div className="p-4 rounded-xl bg-[#F7F5F0] border border-[#94B4C1]/40 divide-y divide-[#94B4C1]/25 text-xs">
+              <div className="p-4 rounded-xl bg-[#F7F5F0] border border-[#547792]/35 divide-y divide-[#94B4C1]/25 text-xs">
                 <div className="pb-2.5 flex items-center justify-between gap-3">
-                  <span className="text-[#547792]">No. Invoice</span>
+                  <span className="text-[#3E5C73]">No. Invoice</span>
                   <span
                     className="font-mono font-bold text-[#213448] text-right"
                     data-testid="download-summary-no-inv"
@@ -911,7 +930,7 @@ export default function App() {
                   </span>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-[#547792] shrink-0">Klien</span>
+                  <span className="text-[#3E5C73] shrink-0">Klien</span>
                   <span
                     className="font-semibold text-[#213448] text-right truncate"
                     title={invoiceData.namaKlien}
@@ -920,7 +939,7 @@ export default function App() {
                   </span>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-[#547792]">No. Polisi</span>
+                  <span className="text-[#3E5C73]">No. Polisi</span>
                   <span className="font-mono font-semibold text-[#213448] text-right">
                     {invoiceData.noPolisi.trim() || '-'}
                   </span>
@@ -970,9 +989,9 @@ export default function App() {
                   disabled={isSavingAndDownloading}
                   onClick={handleDownloadOnly}
                   data-testid="download-only-btn"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#94B4C1] rounded-lg transition-colors disabled:opacity-45 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#547792]/55 rounded-lg transition-colors disabled:opacity-45 cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Download</span>
                 </button>
                 <button
@@ -980,16 +999,16 @@ export default function App() {
                   disabled={isSavingAndDownloading}
                   onClick={handleSaveAndDownload}
                   data-testid="save-and-download-btn"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {isSavingAndDownloading ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                       <span>Menyimpan...</span>
                     </>
                   ) : (
                     <>
-                      <CloudUpload className="w-3.5 h-3.5" />
+                      <CloudUpload className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Simpan &amp; Download</span>
                     </>
                   )}
@@ -1003,18 +1022,18 @@ export default function App() {
       {/* Modal Konfirmasi Reset Form */}
       {isResetConfirmOpen && (
         <div
-          className="no-print fixed inset-0 z-50 bg-[#213448]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="reset-modal-title"
         >
-          <div className="bg-white rounded-xl border border-[#94B4C1]/40 shadow-xl w-full max-w-md p-6">
-            <h3 id="reset-modal-title" className="text-base font-bold text-[#213448]">
+          <div className="bg-white rounded-xl border border-[#547792]/35 shadow-xl w-full max-w-md p-6">
+            <h2 id="reset-modal-title" className="text-base font-bold text-[#213448]">
               {activePage === 'INVOICE'
                 ? 'Konfirmasi Reset Form Invoice'
                 : 'Konfirmasi Reset Form PKB'}
-            </h3>
-            <p className="text-xs text-[#547792] mt-2 leading-relaxed">
+            </h2>
+            <p className="text-xs text-[#3E5C73] mt-2 leading-relaxed">
               Apakah Anda yakin ingin mengosongkan seluruh input pada form{' '}
               {activePage === 'INVOICE' ? 'Invoice' : 'PKB'} ini? Data yang tersimpan
               otomatis di browser akan direset ke pengaturan awal.
@@ -1023,14 +1042,14 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsResetConfirmOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#94B4C1] rounded-lg transition-colors"
+                className="px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#547792]/55 rounded-lg transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleConfirmReset}
-                className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                className="px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors cursor-pointer"
               >
                 Ya, Reset Form
               </button>

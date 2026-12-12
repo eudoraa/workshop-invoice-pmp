@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Archive,
   Calculator,
@@ -46,6 +46,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const isSheetsOk = sheetsStatus === 'ok';
 
+  useEffect(() => {
+    if (!isMobileDrawerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseMobileDrawer();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileDrawerOpen, onCloseMobileDrawer]);
+
   const renderSidebarContent = (expanded: boolean, isMobile: boolean) => (
     <>
       {/* Top Header & Navigation */}
@@ -65,17 +76,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   if (isMobile) onCloseMobileDrawer();
                 }}
                 title="Buka Dashboard Operasional"
-                aria-label="CV PERKASA MANDIRI PUTRA — Buka Dashboard"
+                aria-label="CV PERKASA MANDIRI PUTRA - Buka Dashboard"
                 data-testid={isMobile ? 'mobile-sidebar-brand-btn' : 'sidebar-brand-btn'}
                 className="flex items-start gap-2.5 min-w-0 text-left rounded-lg -m-1 p-1 hover:bg-[#547792]/25 transition-colors cursor-pointer"
               >
                 <div className="w-9 h-9 rounded-lg bg-[#547792]/25 border border-[#94B4C1]/40 flex items-center justify-center shrink-0 shadow-xs">
-                  <Wrench className="w-4 h-4 text-[#EAE0CF]" />
+                  <Wrench className="w-4 h-4 text-[#EAE0CF]" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-xs font-bold text-white leading-snug">
+                  <div className="text-xs font-bold text-white leading-snug">
                     CV PERKASA MANDIRI PUTRA
-                  </h1>
+                  </div>
                   <p className="text-[11px] text-[#94B4C1] mt-0.5 truncate">
                     Workshop Invoice System
                   </p>
@@ -85,14 +96,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={isMobile ? onCloseMobileDrawer : onToggleSidebar}
+                aria-expanded={isMobile ? undefined : isSidebarOpen}
                 aria-label={isMobile ? 'Tutup Menu Navigasi' : 'Tutup Sidebar'}
                 title={isMobile ? 'Tutup Menu Navigasi' : 'Tutup Sidebar'}
-                className="p-1.5 rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors shrink-0 cursor-pointer"
+                className="p-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors shrink-0 cursor-pointer"
               >
                 {isMobile ? (
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" aria-hidden="true" />
                 ) : (
-                  <PanelLeftClose className="w-4 h-4" />
+                  <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
                 )}
               </button>
             </>
@@ -100,11 +112,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={onToggleSidebar}
+              aria-expanded={isSidebarOpen}
               aria-label="Buka Sidebar"
               title="Buka Sidebar"
               className="w-10 h-10 rounded-lg bg-[#547792]/25 hover:bg-[#547792]/40 border border-[#94B4C1]/40 flex items-center justify-center text-[#EAE0CF] hover:text-white transition-colors cursor-pointer"
             >
-              <PanelLeftOpen className="w-4 h-4" />
+              <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -126,7 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Dashboard"
               aria-current={activePage === 'DASHBOARD' ? 'page' : undefined}
               data-testid={isMobile ? 'mobile-sidebar-dashboard' : 'sidebar-dashboard'}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'DASHBOARD'
@@ -134,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
               }`}
             >
-              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Dashboard</span>}
             </button>
           </div>
@@ -156,7 +169,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Buat Invoice"
               aria-label="Buat Invoice"
               aria-current={activePage === 'INVOICE' ? 'page' : undefined}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'INVOICE'
@@ -164,7 +177,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
               }`}
             >
-              <FileText className="w-4 h-4 shrink-0" />
+              <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat Invoice</span>}
             </button>
 
@@ -177,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Buat PKB"
               aria-label="Buat PKB"
               aria-current={activePage === 'PKB' ? 'page' : undefined}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'PKB'
@@ -185,7 +198,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
               }`}
             >
-              <ClipboardList className="w-4 h-4 shrink-0" />
+              <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat PKB</span>}
             </button>
 
@@ -199,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Buat Tagihan"
               aria-current={activePage === 'BILLING' ? 'page' : undefined}
               data-testid={isMobile ? 'mobile-sidebar-tagihan' : 'sidebar-tagihan'}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'BILLING'
@@ -207,7 +220,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
               }`}
             >
-              <FileCheck2 className="w-4 h-4 shrink-0" />
+              <FileCheck2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat Tagihan</span>}
             </button>
           </div>
@@ -234,7 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Kalkulator"
               aria-pressed={isCalculatorOpen}
               data-testid={isMobile ? 'mobile-sidebar-kalkulator' : 'sidebar-kalkulator'}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 isCalculatorOpen
@@ -242,7 +255,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
               }`}
             >
-              <Calculator className="w-4 h-4 shrink-0" />
+              <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Kalkulator</span>}
             </button>
 
@@ -256,7 +269,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Arsip"
               aria-current={activePage === 'ARCHIVE' ? 'page' : undefined}
               data-testid={isMobile ? 'mobile-sidebar-arsip' : 'sidebar-arsip'}
-              className={`relative w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer ${
+              className={`relative w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'justify-between gap-2 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'ARCHIVE'
@@ -265,7 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
-                <Archive className="w-4 h-4 shrink-0" />
+                <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {expanded && <span className="truncate">Arsip</span>}
               </span>
               {expanded ? (
@@ -282,7 +295,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ) : (
                 archivedCount > 0 && (
                   <span
-                    className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#EAE0CF] text-[#213448] text-[9px] font-mono font-bold tabular-nums flex items-center justify-center"
+                    className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EAE0CF] text-[#213448] text-[11px] leading-none font-mono font-bold tabular-nums flex items-center justify-center"
                     aria-hidden="true"
                   >
                     {archivedCount > 99 ? '99+' : archivedCount}
@@ -321,9 +334,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title={
               isSheetsOk
                 ? 'Google Sheets terhubung dan berhasil mengambil data'
-                : 'Google Sheets belum terhubung atau gagal mengambil data — klik untuk pengaturan'
+                : 'Google Sheets belum terhubung atau gagal mengambil data, klik untuk pengaturan'
             }
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#182736] hover:bg-[#1e3144] border border-[#94B4C1]/25 transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2 min-h-[44px] lg:min-h-0 rounded-lg bg-[#182736] hover:bg-[#1e3144] border border-[#94B4C1]/25 transition-colors cursor-pointer"
           >
             <span className="text-[11px] font-medium text-[#94B4C1]">
               Status Cloud
@@ -348,7 +361,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ) : (
         <div className="p-2.5 mb-2 flex flex-col items-center gap-2">
           <div
-            className="w-10 h-10 rounded-lg bg-[#182736] border border-[#94B4C1]/30 flex items-center justify-center text-[10px] font-bold text-[#EAE0CF]"
+            className="w-10 h-10 rounded-lg bg-[#182736] border border-[#94B4C1]/30 flex items-center justify-center text-[11px] font-bold text-[#EAE0CF]"
             title={`Preset Tujuan Aktif: ${
               activePage === 'PKB' ? 'SOLUSI MOBILITAS BANGSA' : activeClientName
             }`}
@@ -362,7 +375,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onOpenSheetsSettings}
             aria-label={isSheetsOk ? 'Sheets: OK' : 'Sheets: Offline'}
             title={isSheetsOk ? 'Sheets: OK' : 'Sheets: Offline'}
-            className={`w-10 py-1 rounded-full text-[9px] font-bold border transition-colors cursor-pointer ${
+            className={`w-10 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
               isSheetsOk
                 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
                 : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
@@ -392,7 +405,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isMobileDrawerOpen && (
         <div className="lg:hidden no-print fixed inset-0 z-40 flex">
           <div
-            className="fixed inset-0 bg-[#213448]/50 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-[#213448]/60"
             onClick={onCloseMobileDrawer}
             aria-hidden="true"
           />

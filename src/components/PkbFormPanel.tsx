@@ -99,9 +99,9 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
   };
 
   const inputClass =
-    'w-full px-3 py-2 text-sm text-[#213448] bg-white border border-[#94B4C1]/60 rounded-lg focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40';
+    'w-full px-3 py-2 text-sm text-[#213448] bg-white border border-[#547792]/45 rounded-lg focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40';
   const itemInputClass =
-    'px-3 py-1.5 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40';
+    'px-3 py-1.5 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40';
 
   return (
     <div className="space-y-5">
@@ -212,7 +212,7 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
                   aria-label="Pilih Tanggal PKB"
                   value={data.tanggalPkbIso}
                   onChange={(e) => handleDatePickerChange(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg text-[#213448] focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#F7F5F0] border border-[#547792]/45 rounded-lg text-[#213448] focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                 />
               </div>
             </div>
@@ -319,7 +319,7 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
                       type="button"
                       onClick={() => handleRemoveLineItem('jasaList', item.id)}
                       aria-label={`Hapus Jasa PKB ${index + 1}`}
-                      className="p-1.5 text-[#94B4C1] hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                      className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center text-[#526A7E] hover:text-red-700 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -327,7 +327,7 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
 
                   <div className="grid grid-cols-12 gap-2 items-center pl-7">
                     <div className="col-span-3">
-                      <label className="block text-[10px] font-medium text-[#547792] mb-0.5">
+                      <label className="block text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Qty
                       </label>
                       <input
@@ -339,11 +339,11 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
                         onChange={(e) =>
                           handleUpdateLineItem('jasaList', item.id, 'qty', e.target.value)
                         }
-                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                       />
                     </div>
                     <div className="col-span-5">
-                      <label className="block text-[10px] font-medium text-[#547792] mb-0.5">
+                      <label className="block text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Harga Satuan (Rp)
                       </label>
                       <input
@@ -360,11 +360,11 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
                             e.target.value
                           )
                         }
-                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                       />
                     </div>
                     <div className="col-span-4 text-right">
-                      <div className="text-[10px] font-medium text-[#547792] mb-0.5">
+                      <div className="text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Biaya Jasa
                       </div>
                       <div className="text-xs font-bold text-[#213448] tabular-nums">
@@ -443,7 +443,7 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
                       type="button"
                       onClick={() => handleRemoveLineItem('sparepartList', item.id)}
                       aria-label={`Hapus Part PKB ${index + 1}`}
-                      className="p-1.5 text-[#94B4C1] hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                      className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center text-[#526A7E] hover:text-red-700 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -451,7 +451,7 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
 
                   <div className="grid grid-cols-12 gap-2 items-center pl-7">
                     <div className="col-span-3">
-                      <label className="block text-[10px] font-medium text-[#547792] mb-0.5">
+                      <label className="block text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Qty
                       </label>
                       <input
@@ -468,11 +468,11 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
                             e.target.value
                           )
                         }
-                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                       />
                     </div>
                     <div className="col-span-5">
-                      <label className="block text-[10px] font-medium text-[#547792] mb-0.5">
+                      <label className="block text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Harga Satuan (Rp)
                       </label>
                       <input
@@ -489,11 +489,11 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
                             e.target.value
                           )
                         }
-                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                       />
                     </div>
                     <div className="col-span-4 text-right">
-                      <div className="text-[10px] font-medium text-[#547792] mb-0.5">
+                      <div className="text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Biaya Part
                       </div>
                       <div className="text-xs font-bold text-[#213448] tabular-nums">

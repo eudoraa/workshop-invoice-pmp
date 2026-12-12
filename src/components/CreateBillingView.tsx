@@ -160,6 +160,20 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
     }
   }, [someFilteredSelected]);
 
+  useEffect(() => {
+    if (!detailRecap && !isBillingModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isBillingModalOpen && !isSubmittingBilling) {
+        setIsBillingModalOpen(false);
+      } else if (detailRecap) {
+        setDetailRecap(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [detailRecap, isBillingModalOpen, isSubmittingBilling]);
+
   const summaryGrandTotal = useMemo(
     () => calculateBillingGrandTotal(filteredRecords),
     [filteredRecords]
@@ -289,7 +303,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
     >
       {/* 2 Navigation Tabs: Belum Direkap & Daftar Rekapan Dibuat */}
       <div
-        className="bg-white rounded-xl border border-[#94B4C1]/40 p-1.5 inline-flex items-center gap-1"
+        className="bg-white rounded-xl border border-[#547792]/35 p-1.5 flex w-full sm:w-auto sm:inline-flex items-center gap-1 overflow-x-auto max-w-full"
         role="tablist"
         aria-label="Tab Halaman Buat Tagihan"
       >
@@ -299,19 +313,19 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
           aria-selected={activeTab === 'UNBILLED'}
           data-testid="billing-tab-unbilled"
           onClick={() => handleSwitchTab('UNBILLED')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`inline-flex items-center gap-2 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'UNBILLED'
               ? 'bg-[#213448] text-white shadow-xs'
-              : 'text-[#547792] hover:text-[#213448] hover:bg-[#F7F5F0]'
+              : 'text-[#3E5C73] hover:text-[#213448] hover:bg-[#F7F5F0]'
           }`}
         >
-          <FileCheck2 className="w-3.5 h-3.5" />
+          <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Belum Direkap</span>
           <span
             className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded ${
               activeTab === 'UNBILLED'
                 ? 'bg-[#547792]/50 text-[#EAE0CF]'
-                : 'bg-[#F7F5F0] text-[#547792]'
+                : 'bg-[#F7F5F0] text-[#3E5C73]'
             }`}
           >
             {unbilledRecords.length}
@@ -324,19 +338,19 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
           aria-selected={activeTab === 'HISTORY'}
           data-testid="billing-tab-history"
           onClick={() => handleSwitchTab('HISTORY')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`inline-flex items-center gap-2 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             activeTab === 'HISTORY'
               ? 'bg-[#213448] text-white shadow-xs'
-              : 'text-[#547792] hover:text-[#213448] hover:bg-[#F7F5F0]'
+              : 'text-[#3E5C73] hover:text-[#213448] hover:bg-[#F7F5F0]'
           }`}
         >
-          <History className="w-3.5 h-3.5" />
+          <History className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Daftar Rekapan Dibuat</span>
           <span
             className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded ${
               activeTab === 'HISTORY'
                 ? 'bg-[#547792]/50 text-[#EAE0CF]'
-                : 'bg-[#F7F5F0] text-[#547792]'
+                : 'bg-[#F7F5F0] text-[#3E5C73]'
             }`}
           >
             {allRecapGroups.length}
@@ -345,11 +359,11 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
       </div>
 
       {/* Toolbar: Search, Client Filter, and Single Primary CTA "Buat Tagihan" (on Belum Direkap tab) */}
-      <div className="bg-white rounded-xl border border-[#94B4C1]/40 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white rounded-xl border border-[#547792]/35 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
           {/* Quick Search Input */}
           <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="w-4 h-4 text-[#547792] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#3E5C73] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               value={searchQuery}
@@ -361,23 +375,23 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               }
               aria-label="Cari Invoice untuk Tagihan"
               data-testid="billing-search-input"
-              className="w-full pl-9 pr-8 py-2 text-xs text-[#213448] bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg focus:bg-white focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40 transition-colors"
+              className="w-full pl-9 pr-8 py-2 min-h-[44px] sm:min-h-0 text-xs text-[#213448] bg-[#F7F5F0] border border-[#547792]/45 rounded-lg focus:bg-white focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Bersihkan Pencarian"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#547792] hover:text-[#213448] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#3E5C73] hover:text-[#213448] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
           {/* Segmented Client Filter */}
           <div
-            className="inline-flex items-center p-1 rounded-lg bg-[#F7F5F0] border border-[#94B4C1]/50 shrink-0"
+            className="inline-flex items-center p-1 rounded-lg bg-[#F7F5F0] border border-[#547792]/40 shrink-0"
             role="group"
             aria-label="Filter Klien Tagihan"
           >
@@ -394,10 +408,10 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                 onClick={() => setClientFilter(option.id)}
                 aria-pressed={clientFilter === option.id}
                 data-testid={`billing-filter-${option.id.toLowerCase()}`}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   clientFilter === option.id
                     ? 'bg-[#213448] text-white'
-                    : 'text-[#547792] hover:text-[#213448]'
+                    : 'text-[#3E5C73] hover:text-[#213448]'
                 }`}
               >
                 {option.label}
@@ -415,13 +429,13 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               disabled={!isConfigured || unbilledRecords.length === 0}
               aria-pressed={isSelectionMode}
               data-testid="billing-start-select-btn"
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
                 isSelectionMode
                   ? 'bg-[#213448] text-[#EAE0CF] ring-2 ring-[#547792]/50'
                   : 'bg-[#547792] hover:bg-[#213448] text-white shadow-xs'
               }`}
             >
-              <FileCheck2 className="w-3.5 h-3.5" />
+              <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Buat Tagihan</span>
             </button>
           </div>
@@ -435,26 +449,26 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
           data-testid="billing-error-banner"
           className="p-4 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700"
         >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {/* TAB 1: BELUM DIREKAP */}
       {activeTab === 'UNBILLED' ? (
-        <div className="bg-white rounded-xl border border-[#94B4C1]/40 overflow-hidden">
+        <div className="bg-white rounded-xl border border-[#547792]/35 overflow-hidden">
           {/* Table Header Strip */}
-          <div className="px-5 py-3.5 border-b border-[#94B4C1]/30 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/70">
-            <div className="flex items-center gap-2 text-xs text-[#547792]">
+          <div className="px-5 py-3.5 border-b border-[#547792]/25 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/80">
+            <div className="flex items-center gap-2 text-xs text-[#3E5C73]">
               <span className="font-bold text-[#213448]">Daftar Invoice Belum Direkap</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums">
                 {filteredRecords.length} dari {unbilledRecords.length} dokumen (urut No. Invoice terkecil)
               </span>
             </div>
-            <div className="text-xs text-[#547792]">
+            <div className="text-xs text-[#3E5C73]">
               {isSelectionMode
-                ? 'Mode Pilih Aktif — centang invoice yang akan direkap'
+                ? 'Mode Pilih Aktif: centang invoice yang akan direkap'
                 : 'Klik tombol "Buat Tagihan" untuk memilih invoice'}
             </div>
           </div>
@@ -466,12 +480,12 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               data-testid="billing-unconfigured-state"
             >
               <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
-                <CloudOff className="w-6 h-6" />
+                <CloudOff className="w-6 h-6" aria-hidden="true" />
               </div>
-              <h3 className="text-sm font-bold text-[#213448]">
+              <h2 className="text-sm font-bold text-[#213448]">
                 Google Sheets Belum Terhubung
-              </h3>
-              <p className="text-xs text-[#547792] mt-2 leading-relaxed">
+              </h2>
+              <p className="text-xs text-[#3E5C73] mt-2 leading-relaxed">
                 Hubungkan URL Web App Google Sheets terlebih dahulu melalui halaman Arsip agar daftar
                 invoice tersimpan dapat direkap menjadi dokumen tagihan.
               </p>
@@ -479,9 +493,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateToArchiveSettings}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
                 >
-                  <Settings className="w-3.5 h-3.5" />
+                  <Settings className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Buka Pengaturan di Arsip</span>
                 </button>
               </div>
@@ -504,19 +518,19 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
             >
               <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
                 {records.length > 0 && unbilledRecords.length === 0 ? (
-                  <CheckCircle2 className="w-6 h-6 text-emerald-700" />
+                  <CheckCircle2 className="w-6 h-6 text-emerald-700" aria-hidden="true" />
                 ) : (
-                  <FileSpreadsheet className="w-6 h-6" />
+                  <FileSpreadsheet className="w-6 h-6" aria-hidden="true" />
                 )}
               </div>
-              <h3 className="text-sm font-bold text-[#213448]">
+              <h2 className="text-sm font-bold text-[#213448]">
                 {records.length === 0
                   ? 'Belum Ada Invoice Tersimpan'
                   : unbilledRecords.length === 0
                   ? 'Semua invoice sudah direkap ke dalam tagihan.'
                   : 'Tidak Ada Invoice yang Sesuai Filter'}
-              </h3>
-              <p className="text-xs text-[#547792] mt-2 leading-relaxed">
+              </h2>
+              <p className="text-xs text-[#3E5C73] mt-2 leading-relaxed">
                 {records.length === 0
                   ? 'Simpan invoice melalui tombol "Download PDF Invoice" -> "Simpan & Download" agar muncul di daftar pembuatan tagihan.'
                   : unbilledRecords.length === 0
@@ -531,7 +545,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                       setSearchQuery('');
                       setClientFilter('ALL');
                     }}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                    className="px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
                   >
                     Reset Filter
                   </button>
@@ -539,7 +553,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSwitchTab('HISTORY')}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                    className="px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
                   >
                     Lihat Daftar Rekapan Dibuat
                   </button>
@@ -547,7 +561,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   <button
                     type="button"
                     onClick={onNavigateToCreateInvoice}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                    className="px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
                   >
                     Buat Invoice Baru
                   </button>
@@ -560,7 +574,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse" data-testid="billing-table">
                   <thead>
-                    <tr className="border-b border-[#94B4C1]/40 bg-[#F7F5F0]/50 text-[11px] font-bold text-[#547792]">
+                    <tr className="border-b border-[#547792]/30 bg-[#F7F5F0]/60 text-[11px] font-bold text-[#3E5C73]">
                       {isSelectionMode && (
                         <th className="py-3 pl-4 pr-2 w-10 whitespace-nowrap">
                           <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -638,7 +652,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                             <div className="font-mono font-bold text-[#213448]">
                               {record.noInvoice}
                             </div>
-                            <div className="text-[11px] text-[#547792] mt-0.5">
+                            <div className="text-[11px] text-[#3E5C73] mt-0.5">
                               {record.templateType === 'newgen' ? 'New Gen' : 'Default'}
                             </div>
                           </td>
@@ -651,7 +665,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                             <div className="font-semibold text-[#213448]">
                               {record.presetId === 'OLX' ? 'OLXMobbi' : 'GoFleet'}
                             </div>
-                            <div className="text-[11px] text-[#547792] truncate" title={record.klien}>
+                            <div className="text-[11px] text-[#3E5C73] truncate" title={record.klien}>
                               {record.klien}
                             </div>
                           </td>
@@ -661,7 +675,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                               {record.noPolisi}
                             </div>
                             <div
-                              className="text-[11px] text-[#547792] truncate"
+                              className="text-[11px] text-[#3E5C73] truncate"
                               title={displayModel}
                               data-testid={`billing-model-${record.id}`}
                             >
@@ -681,7 +695,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                             </div>
                             {displayTanggalSpo && (
                               <div
-                                className="text-[10px] text-[#547792] truncate mt-0.5"
+                                className="text-[11px] text-[#3E5C73] truncate mt-0.5"
                                 title={`Tanggal SPO: ${displayTanggalSpo}`}
                                 data-testid={`billing-spo-date-${record.id}`}
                               >
@@ -699,12 +713,12 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                             data-testid={`billing-status-${record.id}`}
                           >
                             {isBilled ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300 whitespace-nowrap">
+                                <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                                 <span>{record.statusTagihan}</span>
                               </span>
                             ) : (
-                              <span className="text-xs text-[#94B4C1] font-medium">-</span>
+                              <span className="text-xs text-[#526A7E] font-medium">-</span>
                             )}
                           </td>
                         </tr>
@@ -715,8 +729,8 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               </div>
 
               {/* Summary Footer */}
-              <div className="px-5 py-3 border-t border-[#94B4C1]/35 bg-[#F7F5F0]/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="text-[#547792]">
+              <div className="px-5 py-3 border-t border-[#547792]/25 bg-[#F7F5F0]/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-[#3E5C73]">
                   Ringkasan {filteredRecords.length} dokumen ditampilkan
                 </span>
                 <div className="font-mono tabular-nums font-bold text-[#213448]">
@@ -729,18 +743,18 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
       ) : (
         /* TAB 2: DAFTAR REKAPAN DIBUAT */
         <div
-          className="bg-white rounded-xl border border-[#94B4C1]/40 overflow-hidden"
+          className="bg-white rounded-xl border border-[#547792]/35 overflow-hidden"
           data-testid="billing-history-panel"
         >
-          <div className="px-5 py-3.5 border-b border-[#94B4C1]/30 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/70">
-            <div className="flex items-center gap-2 text-xs text-[#547792]">
+          <div className="px-5 py-3.5 border-b border-[#547792]/25 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/80">
+            <div className="flex items-center gap-2 text-xs text-[#3E5C73]">
               <span className="font-bold text-[#213448]">Daftar Rekapan Tagihan Dibuat</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums">
                 {filteredRecapGroups.length} dari {allRecapGroups.length} rekapan
               </span>
             </div>
-            <div className="text-xs text-[#547792]">
+            <div className="text-xs text-[#3E5C73]">
               Otomatis dikelompokkan berdasarkan nomor tagihan (terbaru di atas)
             </div>
           </div>
@@ -748,12 +762,12 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
           {!isConfigured ? (
             <div className="px-6 py-14 text-center max-w-lg mx-auto">
               <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
-                <CloudOff className="w-6 h-6" />
+                <CloudOff className="w-6 h-6" aria-hidden="true" />
               </div>
-              <h3 className="text-sm font-bold text-[#213448]">
+              <h2 className="text-sm font-bold text-[#213448]">
                 Google Sheets Belum Terhubung
-              </h3>
-              <p className="text-xs text-[#547792] mt-2 leading-relaxed">
+              </h2>
+              <p className="text-xs text-[#3E5C73] mt-2 leading-relaxed">
                 Hubungkan URL Web App Google Sheets untuk melihat riwayat rekapan tagihan yang
                 telah dibuat.
               </p>
@@ -761,9 +775,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateToArchiveSettings}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
                 >
-                  <Settings className="w-3.5 h-3.5" />
+                  <Settings className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Buka Pengaturan di Arsip</span>
                 </button>
               </div>
@@ -783,14 +797,14 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               data-testid="billing-history-empty"
             >
               <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
-                <History className="w-6 h-6" />
+                <History className="w-6 h-6" aria-hidden="true" />
               </div>
-              <h3 className="text-sm font-bold text-[#213448]">
+              <h2 className="text-sm font-bold text-[#213448]">
                 {allRecapGroups.length === 0
                   ? 'Belum Ada Rekapan Tagihan Dibuat'
                   : 'Tidak Ada Rekapan yang Sesuai Filter'}
-              </h3>
-              <p className="text-xs text-[#547792] mt-2 leading-relaxed">
+              </h2>
+              <p className="text-xs text-[#3E5C73] mt-2 leading-relaxed">
                 {allRecapGroups.length === 0
                   ? 'Rekapan tagihan yang telah disimpan dari tab "Belum Direkap" akan otomatis muncul dan dapat diunduh ulang kapan saja di sini.'
                   : 'Coba ubah kata kunci pencarian atau filter klien.'}
@@ -803,7 +817,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                       setSearchQuery('');
                       setClientFilter('ALL');
                     }}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                    className="px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
                   >
                     Reset Filter
                   </button>
@@ -818,7 +832,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   data-testid="billing-history-table"
                 >
                   <thead>
-                    <tr className="border-b border-[#94B4C1]/40 bg-[#F7F5F0]/50 text-[11px] font-bold text-[#547792]">
+                    <tr className="border-b border-[#547792]/30 bg-[#F7F5F0]/60 text-[11px] font-bold text-[#3E5C73]">
                       <th className="py-3 pl-5 pr-3 whitespace-nowrap">Nomor Rekapan</th>
                       <th className="py-3 px-3 whitespace-nowrap">Klien</th>
                       <th className="py-3 px-3 text-center whitespace-nowrap">Jumlah Unit</th>
@@ -839,17 +853,17 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                           <span className="font-mono text-sm font-bold text-[#213448]">
                             {recap.label}
                           </span>
-                          <div className="text-[11px] text-[#547792] mt-0.5">
+                          <div className="text-[11px] text-[#3E5C73] mt-0.5">
                             {recap.records[0]?.noInvoice}
                             {recap.records.length > 1
-                              ? ` – ${recap.records[recap.records.length - 1]?.noInvoice}`
+                              ? ` - ${recap.records[recap.records.length - 1]?.noInvoice}`
                               : ''}
                           </div>
                         </td>
 
                         <td className="py-3.5 px-3 align-middle whitespace-nowrap">
                           <div className="font-semibold text-[#213448]">{recap.clientLabel}</div>
-                          <div className="text-[11px] text-[#547792]">
+                          <div className="text-[11px] text-[#3E5C73]">
                             {recap.clientGroup === 'GOFLEET'
                               ? 'PT. Solusi Mobilitas Bangsa'
                               : recap.clientGroup === 'OLX'
@@ -873,9 +887,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                               onClick={() => setDetailRecap(recap)}
                               data-testid={`recap-detail-btn-${recap.tagihanNumber}`}
                               aria-label={`Lihat Detail Rekapan ${recap.label}`}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/50 border border-[#94B4C1] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/50 border border-[#547792]/55 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                             >
-                              <Eye className="w-3.5 h-3.5 text-[#547792]" />
+                              <Eye className="w-3.5 h-3.5 text-[#3E5C73]" aria-hidden="true" />
                               <span>Lihat Detail</span>
                             </button>
                             <button
@@ -883,9 +897,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                               onClick={() => handleRedownloadRecapPdf(recap)}
                               data-testid={`recap-download-btn-${recap.tagihanNumber}`}
                               aria-label={`Download PDF Rekapan ${recap.label}`}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap cursor-pointer"
                             >
-                              <FileDown className="w-3.5 h-3.5" />
+                              <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Download PDF</span>
                             </button>
                             <button
@@ -894,12 +908,12 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                               disabled={exportingExcelTagihan === recap.tagihanNumber}
                               data-testid={`recap-download-excel-btn-${recap.tagihanNumber}`}
                               aria-label={`Download Excel Rekapan ${recap.label}`}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
                             >
                               {exportingExcelTagihan === recap.tagihanNumber ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                               ) : (
-                                <FileSpreadsheet className="w-3.5 h-3.5" />
+                                <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
                               )}
                               <span>Download Excel</span>
                             </button>
@@ -911,8 +925,8 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                 </table>
               </div>
 
-              <div className="px-5 py-3 border-t border-[#94B4C1]/35 bg-[#F7F5F0]/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="text-[#547792]">
+              <div className="px-5 py-3 border-t border-[#547792]/25 bg-[#F7F5F0]/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-[#3E5C73]">
                   Total {filteredRecapGroups.length} rekapan ditampilkan
                 </span>
                 <div className="font-mono tabular-nums font-bold text-[#213448]">
@@ -952,7 +966,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               type="button"
               onClick={handleCancelSelectionMode}
               data-testid="billing-cancel-select-btn"
-              className="px-3.5 py-2 text-xs font-semibold text-[#EAE0CF] bg-transparent hover:bg-[#547792]/30 border border-[#94B4C1]/50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              className="px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#EAE0CF] bg-transparent hover:bg-[#547792]/30 border border-[#94B4C1]/50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               Batal
             </button>
@@ -961,9 +975,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               onClick={handleOpenBillingModal}
               disabled={selectedRecords.length === 0}
               data-testid="billing-open-pdf-modal-btn"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#648aa7] rounded-lg shadow-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#648aa7] rounded-lg shadow-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
             >
-              <FileDown className="w-3.5 h-3.5" />
+              <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Buat PDF Tagihan</span>
             </button>
           </div>
@@ -973,25 +987,25 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
       {/* Modal Detail Rekapan Tagihan (Daftar Rekapan Dibuat) */}
       {detailRecap && (
         <div
-          className="no-print fixed inset-0 z-50 bg-[#213448]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 flex items-center justify-center p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="recap-detail-modal-title"
           data-testid="recap-detail-modal"
         >
-          <div className="bg-white rounded-2xl border border-[#94B4C1]/40 shadow-xl w-full max-w-4xl overflow-hidden my-8">
+          <div className="bg-white rounded-2xl border border-[#547792]/35 shadow-xl w-full max-w-4xl overflow-hidden my-8">
             {/* Header */}
             <div className="px-6 py-4 bg-[#213448] text-white flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3
+                <h2
                   id="recap-detail-modal-title"
                   className="text-sm font-bold flex items-center gap-2"
                 >
-                  <FileCheck2 className="w-4 h-4 text-[#EAE0CF] shrink-0" />
+                  <FileCheck2 className="w-4 h-4 text-[#EAE0CF] shrink-0" aria-hidden="true" />
                   <span>
-                    Detail Rekapan Tagihan {detailRecap.label} — {detailRecap.clientLabel}
+                    Detail Rekapan Tagihan {detailRecap.label} - {detailRecap.clientLabel}
                   </span>
-                </h3>
+                </h2>
                 <p className="text-[11px] text-[#94B4C1] mt-0.5">
                   {detailRecap.unitCount} unit invoice (diurutkan dari No. Invoice terkecil ke terbesar)
                 </p>
@@ -1001,16 +1015,16 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                 onClick={() => setDetailRecap(null)}
                 aria-label="Tutup Modal Detail Rekapan"
                 data-testid="recap-detail-close-btn"
-                className="p-1.5 rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer shrink-0"
+                className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer shrink-0"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             {/* Body Table */}
             <div className="max-h-[60vh] overflow-y-auto overflow-x-auto">
               <table className="w-full text-left border-collapse" data-testid="recap-detail-table">
-                <thead className="sticky top-0 bg-[#F7F5F0] border-b border-[#94B4C1]/40 text-[11px] font-bold text-[#547792]">
+                <thead className="sticky top-0 bg-[#F7F5F0] border-b border-[#547792]/30 text-[11px] font-bold text-[#3E5C73]">
                   <tr>
                     <th className="py-2.5 pl-5 pr-2 text-center whitespace-nowrap">No.</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Tanggal SPO</th>
@@ -1029,7 +1043,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                     const model = getRecordDisplayModel(rec).toUpperCase();
                     return (
                       <tr key={rec.id} className="hover:bg-[#F7F5F0]/60">
-                        <td className="py-2.5 pl-5 pr-2 text-center font-mono tabular-nums text-[#547792]">
+                        <td className="py-2.5 pl-5 pr-2 text-center font-mono tabular-nums text-[#3E5C73]">
                           {index + 1}
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap text-[#213448] text-[11px]">
@@ -1058,18 +1072,18 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 bg-[#F7F5F0]/80 border-t border-[#94B4C1]/35 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-[#547792]">
+            <div className="px-6 py-4 bg-[#F7F5F0]/90 border-t border-[#547792]/25 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-[#3E5C73]">
                 Total Tagihan {detailRecap.label}:{' '}
                 <strong className="font-mono text-sm text-[#213448] tabular-nums ml-1">
                   Rp {formatCurrencyComma(detailRecap.totalNominal)}
                 </strong>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setDetailRecap(null)}
-                  className="px-4 py-2 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#94B4C1] rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/55 rounded-lg transition-colors cursor-pointer"
                 >
                   Tutup
                 </button>
@@ -1077,9 +1091,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   type="button"
                   onClick={() => handleRedownloadRecapPdf(detailRecap)}
                   data-testid="recap-detail-download-pdf-btn"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <FileDown className="w-3.5 h-3.5" />
+                  <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Download PDF</span>
                 </button>
                 <button
@@ -1087,12 +1101,12 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   onClick={() => handleDownloadRecapExcel(detailRecap)}
                   disabled={exportingExcelTagihan === detailRecap.tagihanNumber}
                   data-testid="recap-detail-download-excel-btn"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
                 >
                   {exportingExcelTagihan === detailRecap.tagihanNumber ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                   ) : (
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                   <span>Download Excel</span>
                 </button>
@@ -1105,36 +1119,36 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
       {/* Pop-up Modal Nomor Tagihan & Generate PDF Rekapan */}
       {isBillingModalOpen && (
         <div
-          className="no-print fixed inset-0 z-50 bg-[#213448]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 flex items-center justify-center p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="billing-modal-title"
           data-testid="billing-number-modal"
         >
-          <div className="bg-white rounded-2xl border border-[#94B4C1]/40 shadow-xl w-full max-w-lg overflow-hidden my-8">
+          <div className="bg-white rounded-2xl border border-[#547792]/35 shadow-xl w-full max-w-lg overflow-hidden my-8">
             {/* Header */}
             <div className="px-6 py-4 bg-[#213448] text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <FileCheck2 className="w-4 h-4 text-[#EAE0CF]" />
-                <h3 id="billing-modal-title" className="text-sm font-bold">
+                <FileCheck2 className="w-4 h-4 text-[#EAE0CF]" aria-hidden="true" />
+                <h2 id="billing-modal-title" className="text-sm font-bold">
                   Buat PDF Rekapan Tagihan
-                </h3>
+                </h2>
               </div>
               <button
                 type="button"
                 disabled={isSubmittingBilling}
                 onClick={() => setIsBillingModalOpen(false)}
                 aria-label="Tutup Pop-up Nomor Tagihan"
-                className="p-1.5 rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors disabled:opacity-40 cursor-pointer"
+                className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors disabled:opacity-40 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <form onSubmit={handleSubmitBillingPdf} className="p-6 space-y-4">
               {/* Ringkasan Invoice Terpilih */}
-              <div className="p-3.5 rounded-xl bg-[#F7F5F0] border border-[#94B4C1]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="text-[#547792]">
+              <div className="p-3.5 rounded-xl bg-[#F7F5F0] border border-[#547792]/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="text-[#3E5C73]">
                   <span className="font-bold text-[#213448]">
                     {selectedRecords.length} invoice terpilih
                   </span>
@@ -1165,9 +1179,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   </label>
                   <span
                     data-testid="billing-tagihan-label-preview"
-                    className="font-mono text-xs font-bold text-[#547792]"
+                    className="font-mono text-xs font-bold text-[#3E5C73]"
                   >
-                    {cleanTagihanNum ? `#${cleanTagihanNum}` : '#—'}
+                    {cleanTagihanNum ? `#${cleanTagihanNum}` : '#-'}
                   </span>
                 </div>
                 <input
@@ -1184,10 +1198,10 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   }}
                   placeholder="Contoh: 94"
                   data-testid="billing-number-input"
-                  className="w-full px-3 py-2 text-sm font-mono font-bold text-[#213448] bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg focus:bg-white focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                  className="w-full px-3 py-2 text-sm font-mono font-bold text-[#213448] bg-[#F7F5F0] border border-[#547792]/45 rounded-lg focus:bg-white focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                 />
-                <div className="mt-2 p-2.5 rounded-lg bg-[#F7F5F0]/80 border border-[#94B4C1]/30 space-y-1 text-[11px]">
-                  <div className="text-[#547792]">
+                <div className="mt-2 p-2.5 rounded-lg bg-[#F7F5F0]/80 border border-[#547792]/30 space-y-1 text-[11px]">
+                  <div className="text-[#3E5C73]">
                     Nama file PDF:{' '}
                     <strong
                       className="font-mono text-[#213448]"
@@ -1196,7 +1210,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                       {previewFilename}
                     </strong>
                   </div>
-                  <div className="text-[#547792] truncate" title={previewTitle}>
+                  <div className="text-[#3E5C73] truncate" title={previewTitle}>
                     Judul dokumen: <span className="font-semibold text-[#213448]">{previewTitle}</span>
                   </div>
                 </div>
@@ -1218,7 +1232,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                     onChange={(e) => setTanggalRekapanInput(e.target.value)}
                     placeholder="6 Desember 2026"
                     data-testid="billing-date-input"
-                    className="w-full px-3 py-2 text-xs text-[#213448] bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg focus:bg-white focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                    className="w-full px-3 py-2 text-xs text-[#213448] bg-[#F7F5F0] border border-[#547792]/45 rounded-lg focus:bg-white focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                   />
                 </div>
                 <div>
@@ -1235,7 +1249,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                     onChange={(e) => setNamaPenerimaInput(e.target.value)}
                     placeholder="Adi Bram Suryana"
                     data-testid="billing-recipient-input"
-                    className="w-full px-3 py-2 text-xs text-[#213448] bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg focus:bg-white focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                    className="w-full px-3 py-2 text-xs text-[#213448] bg-[#F7F5F0] border border-[#547792]/45 rounded-lg focus:bg-white focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                   />
                 </div>
               </div>
@@ -1246,7 +1260,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   data-testid="billing-modal-error"
                   className="p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700"
                 >
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{modalError}</span>
                 </div>
               )}
@@ -1258,7 +1272,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   disabled={isSubmittingBilling}
                   onClick={() => setIsBillingModalOpen(false)}
                   data-testid="billing-modal-cancel-btn"
-                  className="px-4 py-2 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#94B4C1] rounded-lg transition-colors disabled:opacity-45 cursor-pointer"
+                  className="px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/35 border border-[#547792]/55 rounded-lg transition-colors disabled:opacity-45 cursor-pointer"
                 >
                   Batal
                 </button>
@@ -1266,16 +1280,16 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   type="submit"
                   disabled={isSubmittingBilling || !cleanTagihanNum}
                   data-testid="billing-modal-submit-btn"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmittingBilling ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                       <span>Menyimpan...</span>
                     </>
                   ) : (
                     <>
-                      <FileDown className="w-3.5 h-3.5" />
+                      <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Simpan PDF Tagihan</span>
                     </>
                   )}

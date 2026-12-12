@@ -128,9 +128,9 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
   };
 
   const inputClass =
-    'w-full px-3 py-2 text-sm text-[#213448] bg-white border border-[#94B4C1]/60 rounded-lg focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40';
+    'w-full px-3 py-2 text-sm text-[#213448] bg-white border border-[#547792]/45 rounded-lg focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40';
   const itemInputClass =
-    'px-3 py-1.5 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40';
+    'px-3 py-1.5 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40';
 
   return (
     <div className="space-y-5">
@@ -148,7 +148,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
               type="button"
               onClick={onExitEditMode}
               data-testid="exit-edit-mode-btn"
-              className="text-[11px] font-semibold text-[#547792] hover:text-[#213448] underline whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-[11px] font-semibold text-[#3E5C73] hover:text-[#213448] underline whitespace-nowrap shrink-0 cursor-pointer"
             >
               Simpan sebagai Baru
             </button>
@@ -273,10 +273,10 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
               disabled={!data.includeSpk}
               onChange={(e) => handleSpkManualChange(e.target.value)}
               placeholder="SPK/PMP/GR/6922"
-              className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40 ${
+              className={`w-full px-3 py-2 text-sm border rounded-lg focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 ${
                 data.includeSpk
-                  ? 'bg-white border-[#94B4C1]/60 text-[#213448]'
-                  : 'bg-[#F7F5F0] border-[#94B4C1]/30 text-[#94B4C1] cursor-not-allowed'
+                  ? 'bg-white border-[#547792]/45 text-[#213448]'
+                  : 'bg-[#F7F5F0] border-[#94B4C1]/40 text-[#526A7E] cursor-not-allowed'
               }`}
             />
           </div>
@@ -307,7 +307,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                   aria-label="Pilih Tanggal Kalender"
                   value={data.tglInvIso}
                   onChange={(e) => handleDatePickerChange(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#F7F5F0] border border-[#94B4C1]/60 rounded-lg text-[#213448] focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-[#F7F5F0] border border-[#547792]/45 rounded-lg text-[#213448] focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                 />
               </div>
             </div>
@@ -501,7 +501,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                       type="button"
                       onClick={() => handleRemoveLineItem('jasaList', item.id)}
                       aria-label={`Hapus Jasa ${index + 1}`}
-                      className="p-1.5 text-[#94B4C1] hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                      className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center text-[#526A7E] hover:text-red-700 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -509,7 +509,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
 
                   <div className="grid grid-cols-12 gap-2 items-center pl-7">
                     <div className="col-span-5">
-                      <label className="block text-[10px] font-medium text-[#547792] mb-0.5">
+                      <label className="block text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Harga Satuan (Rp)
                       </label>
                       <input
@@ -526,11 +526,11 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                             e.target.value
                           )
                         }
-                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                       />
                     </div>
                     <div className="col-span-3">
-                      <label className="block text-[10px] font-medium text-[#547792] mb-0.5">
+                      <label className="block text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Qty
                       </label>
                       <input
@@ -542,11 +542,11 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                         onChange={(e) =>
                           handleUpdateLineItem('jasaList', item.id, 'qty', e.target.value)
                         }
-                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                       />
                     </div>
                     <div className="col-span-4 text-right">
-                      <div className="text-[10px] font-medium text-[#547792] mb-0.5">
+                      <div className="text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Jumlah
                       </div>
                       <div className="text-xs font-bold text-[#213448] tabular-nums">
@@ -625,7 +625,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                       type="button"
                       onClick={() => handleRemoveLineItem('sparepartList', item.id)}
                       aria-label={`Hapus Part ${index + 1}`}
-                      className="p-1.5 text-[#94B4C1] hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                      className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center text-[#526A7E] hover:text-red-700 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -633,7 +633,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
 
                   <div className="grid grid-cols-12 gap-2 items-center pl-7">
                     <div className="col-span-5">
-                      <label className="block text-[10px] font-medium text-[#547792] mb-0.5">
+                      <label className="block text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Harga Satuan (Rp)
                       </label>
                       <input
@@ -650,11 +650,11 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                             e.target.value
                           )
                         }
-                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                       />
                     </div>
                     <div className="col-span-3">
-                      <label className="block text-[10px] font-medium text-[#547792] mb-0.5">
+                      <label className="block text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Qty
                       </label>
                       <input
@@ -671,11 +671,11 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                             e.target.value
                           )
                         }
-                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40"
+                        className="w-full px-2.5 py-1 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40"
                       />
                     </div>
                     <div className="col-span-4 text-right">
-                      <div className="text-[10px] font-medium text-[#547792] mb-0.5">
+                      <div className="text-[11px] font-medium text-[#3E5C73] mb-0.5">
                         Jumlah
                       </div>
                       <div className="text-xs font-bold text-[#213448] tabular-nums">
@@ -737,7 +737,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                     ppnRate: Number(e.target.value) || 0,
                   }))
                 }
-                className="w-16 px-2 py-1 text-xs text-right text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40 disabled:bg-[#EAE0CF]/40 disabled:text-[#94B4C1]"
+                className="w-16 px-2 py-1 text-xs text-right text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 disabled:bg-[#EAE0CF]/40 disabled:text-[#94B4C1]"
               />
             </div>
 
@@ -767,7 +767,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                     pphRate: Number(e.target.value) || 0,
                   }))
                 }
-                className="w-16 px-2 py-1 text-xs text-right text-[#213448] bg-white border border-[#94B4C1]/60 rounded-md tabular-nums focus:outline-none focus:border-[#547792] focus:ring-2 focus:ring-[#94B4C1]/40 disabled:bg-[#EAE0CF]/40 disabled:text-[#94B4C1]"
+                className="w-16 px-2 py-1 text-xs text-right text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 disabled:bg-[#EAE0CF]/40 disabled:text-[#94B4C1]"
               />
             </div>
           </div>
