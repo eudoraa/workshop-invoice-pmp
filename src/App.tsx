@@ -188,6 +188,7 @@ export default function App() {
   const [archiveError, setArchiveError] = useState<string>('');
   const [sheetsStatus, setSheetsStatus] = useState<SheetsConnectionStatus>('offline');
   const [isSheetsSettingsModalOpen, setIsSheetsSettingsModalOpen] = useState<boolean>(false);
+  const [archiveViewMode, setArchiveViewMode] = useState<'INVOICES' | 'RECAPS'>('INVOICES');
   const [editingInvoice, setEditingInvoice] = useState<SavedInvoiceRecord | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
 
@@ -539,10 +540,10 @@ export default function App() {
   };
 
   const handleMarkInvoicesBilled = async (ids: string[], tagihanNumber: string) => {
-    const statusLabel = await markInvoicesAsBilledInCloud(ids, tagihanNumber);
+    await markInvoicesAsBilledInCloud(ids, tagihanNumber);
     setArchivedInvoices((prev) => applyBilledStatusLocally(prev, ids, tagihanNumber));
     setToastMessage(
-      `PDF tagihan diunduh & ${ids.length} invoice ditandai "${statusLabel}".`
+      `Rekapan Tagihan #${tagihanNumber} (${ids.length} invoice) berhasil dibuat & tersimpan di Arsip Dokumen.`
     );
   };
 
@@ -621,7 +622,7 @@ export default function App() {
                   ? 'Buat PKB (Perintah Kerja Bengkel)'
                   : activePage === 'BILLING'
                   ? 'Buat Tagihan'
-                  : 'Arsip Invoice'}
+                  : 'Arsip Dokumen'}
               </h1>
             )}
             {activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
@@ -752,7 +753,7 @@ export default function App() {
               fallback={
                 <div className="flex items-center justify-center py-16 text-xs text-[#3E5C73] gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-[#547792]" aria-hidden="true" />
-                  <span>Memuat halaman Arsip Invoice...</span>
+                  <span>Memuat halaman Arsip Dokumen...</span>
                 </div>
               }
             >
@@ -760,6 +761,8 @@ export default function App() {
                 records={archivedInvoices}
                 isLoading={isArchiveLoading}
                 errorMessage={archiveError}
+                viewMode={archiveViewMode}
+                onViewModeChange={setArchiveViewMode}
                 onRefresh={refreshArchive}
                 onOpenInvoice={handleOpenArchivedInvoice}
                 onDeleteInvoice={handleDeleteArchivedInvoice}
@@ -786,6 +789,10 @@ export default function App() {
                 onNavigateToArchiveSettings={() => {
                   setActivePage('ARCHIVE');
                   setIsSheetsSettingsModalOpen(true);
+                }}
+                onNavigateToArchiveRecaps={() => {
+                  setArchiveViewMode('RECAPS');
+                  setActivePage('ARCHIVE');
                 }}
                 onNavigateToCreateInvoice={() => setActivePage('INVOICE')}
               />

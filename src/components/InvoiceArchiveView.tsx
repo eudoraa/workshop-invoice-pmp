@@ -9,6 +9,10 @@ import {
   Copy,
   Download,
   Eye,
+  FileCheck2,
+  FileDown,
+  FileSpreadsheet,
+  History,
   Loader2,
   Pencil,
   RefreshCw,
@@ -18,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { ClientPresetId, SavedInvoiceRecord } from '../types/invoice';
+import { BillingRecapGroup, groupBilledRecaps } from '../utils/dashboardLogic';
 import { formatCurrencyComma } from '../utils/invoiceLogic';
 import {
   APPS_SCRIPT_TEMPLATE,
@@ -37,6 +42,8 @@ interface InvoiceArchiveViewProps {
   records: SavedInvoiceRecord[];
   isLoading: boolean;
   errorMessage: string;
+  viewMode?: 'INVOICES' | 'RECAPS';
+  onViewModeChange?: (mode: 'INVOICES' | 'RECAPS') => void;
   onRefresh: (overrideUrl?: string) => Promise<void>;
   onOpenInvoice: (record: SavedInvoiceRecord) => void;
   onDeleteInvoice: (record: SavedInvoiceRecord) => Promise<void>;
@@ -50,6 +57,8 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   records,
   isLoading,
   errorMessage,
+  viewMode,
+  onViewModeChange,
   onRefresh,
   onOpenInvoice,
   onDeleteInvoice,
@@ -58,12 +67,24 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   onOpenSettingsModal,
   onCloseSettingsModal,
 }) => {
+  const [internalViewMode, setInternalViewMode] = useState<'INVOICES' | 'RECAPS'>('INVOICES');
+  const activeViewMode = viewMode ?? internalViewMode;
+  const handleChangeViewMode = (nextMode: 'INVOICES' | 'RECAPS') => {
+    setInternalViewMode(nextMode);
+    onViewModeChange?.(nextMode);
+  };
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [clientFilter, setClientFilter] = useState<'ALL' | ClientPresetId>('ALL');
 
   // Read-only invoice preview modal state
   const [previewRecord, setPreviewRecord] = useState<SavedInvoiceRecord | null>(null);
   const [isDownloadingPreviewPdf, setIsDownloadingPreviewPdf] = useState<boolean>(false);
+
+  // Recap detail & export state
+  const [detailRecap, setDetailRecap] = useState<BillingRecapGroup | null>(null);
+  const [exportingExcelTagihan, setExportingExcelTagihan] = useState<string | null>(null);
+  const [downloadingPdfTagihan, setDownloadingPdfTagihan] = useState<string | null>(null);
 
   const parsedPreview = useMemo(() => {
     if (!previewRecord) return null;
@@ -91,11 +112,13 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   }, [isSettingsModalOpen]);
 
   useEffect(() => {
-    if (!isSettingsModalOpen && !deleteTarget && !previewRecord) return;
+    if (!isSettingsModalOpen && !deleteTarget && !previewRecord && !detailRecap) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (deleteTarget && !isDeleting) {
         setDeleteTarget(null);
+      } else if (detailRecap) {
+        setDetailRecap(null);
       } else if (previewRecord) {
         setPreviewRecord(null);
       } else if (isSettingsModalOpen && !isSavingSettings) {
@@ -110,6 +133,7 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
     deleteTarget,
     isDeleting,
     previewRecord,
+    detailRecap,
     onCloseSettingsModal,
   ]);
 
@@ -128,6 +152,75 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
       { jasa: 0, part: 0, grand: 0 }
     );
   }, [filteredRecords]);
+
+  // Grouped billing recaps from already-billed records
+  const allRecapGroups = useMemo(() => groupBilledRecaps(records), [records]);
+
+  const filteredRecapGroups = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allRecapGroups.filter((group) => {
+      if (clientFilter !== 'ALL' && group.clientGroup !== clientFilter) {
+        return false;
+      }
+      if (!q) return true;
+      if (
+        group.label.toLowerCase().includes(q) ||
+        group.tagihanNumber.toLowerCase().includes(q) ||
+        group.clientLabel.toLowerCase().includes(q)
+      ) {
+        return true;
+      }
+      return group.records.some((rec) => {
+        const spo = getRecordDisplayNoSpo(rec).toLowerCase();
+        const model = getRecordDisplayModel(rec).toLowerCase();
+        return (
+          rec.noInvoice.toLowerCase().includes(q) ||
+          rec.noPolisi.toLowerCase().includes(q) ||
+          spo.includes(q) ||
+          model.includes(q)
+        );
+      });
+    });
+  }, [allRecapGroups, searchQuery, clientFilter]);
+
+  const recapGrandTotal = useMemo(
+    () => filteredRecapGroups.reduce((sum, g) => sum + g.totalNominal, 0),
+    [filteredRecapGroups]
+  );
+
+  const handleRedownloadRecapPdf = async (recap: BillingRecapGroup) => {
+    if (downloadingPdfTagihan) return;
+    setDownloadingPdfTagihan(recap.tagihanNumber);
+    try {
+      const {
+        DEFAULT_BILLING_RECIPIENT,
+        formatIndonesianDate,
+        generateAndDownloadBillingPdf,
+      } = await import('../utils/billingPdfGenerator');
+      generateAndDownloadBillingPdf({
+        records: recap.records,
+        tagihanNumber: recap.tagihanNumber,
+        tanggalRekapan: formatIndonesianDate(),
+        namaPenerima: DEFAULT_BILLING_RECIPIENT,
+      });
+    } finally {
+      setDownloadingPdfTagihan(null);
+    }
+  };
+
+  const handleDownloadRecapExcel = async (recap: BillingRecapGroup) => {
+    if (exportingExcelTagihan) return;
+    setExportingExcelTagihan(recap.tagihanNumber);
+    try {
+      const [{ generateBillingExcel }, { formatIndonesianDate }] = await Promise.all([
+        import('../utils/billingExcelGenerator'),
+        import('../utils/billingPdfGenerator'),
+      ]);
+      await generateBillingExcel(recap.records, recap.tagihanNumber, formatIndonesianDate());
+    } finally {
+      setExportingExcelTagihan(null);
+    }
+  };
 
   const handleOpenSettings = () => {
     setSheetUrlInput(getLocalGoogleSheetUrl() || activeConfig.url);
@@ -209,7 +302,11 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari No. Invoice, No. Polisi, Model, atau No. SPO..."
+              placeholder={
+                activeViewMode === 'INVOICES'
+                  ? 'Cari No. Invoice, No. Polisi, Model, atau No. SPO...'
+                  : 'Cari Nomor Rekapan (#94), No. Invoice, No. Polisi, atau No. SPO...'
+              }
               aria-label="Cari Arsip Invoice"
               data-testid="archive-search-input"
               className="w-full pl-9 pr-8 py-2 min-h-[44px] sm:min-h-0 text-xs text-[#213448] bg-[#F7F5F0] border border-[#547792]/45 rounded-lg focus:bg-white focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 transition-colors"
@@ -314,17 +411,36 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
 
       {/* Main Content Container */}
       <div className="bg-white rounded-xl border border-[#547792]/35 overflow-hidden">
-        {/* Table Header Strip with Metadata */}
+        {/* Table Header Strip with Dropdown Selector & Metadata */}
         <div className="px-5 py-3.5 border-b border-[#547792]/25 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/80">
-          <div className="flex items-center gap-2 text-xs text-[#3E5C73]">
-            <span className="font-bold text-[#213448]">Daftar Invoice Tersimpan</span>
+          <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#3E5C73]">
+            <div className="relative inline-flex items-center">
+              <select
+                value={activeViewMode}
+                onChange={(e) => handleChangeViewMode(e.target.value as 'INVOICES' | 'RECAPS')}
+                aria-label="Pilih Jenis Daftar Arsip"
+                data-testid="archive-list-select"
+                className="appearance-none font-bold text-xs text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/45 rounded-lg pl-3 pr-8 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#547792]/40 transition-colors"
+              >
+                <option value="INVOICES">Daftar Invoice Tersimpan</option>
+                <option value="RECAPS">Daftar Rekapan Tagihan</option>
+              </select>
+              <ChevronDown
+                className="w-3.5 h-3.5 text-[#3E5C73] absolute right-2.5 pointer-events-none"
+                aria-hidden="true"
+              />
+            </div>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">
-              {filteredRecords.length} dari {records.length} dokumen
+              {activeViewMode === 'INVOICES'
+                ? `${filteredRecords.length} dari ${records.length} dokumen`
+                : `${filteredRecapGroups.length} dari ${allRecapGroups.length} rekapan`}
             </span>
           </div>
           <div className="text-xs text-[#3E5C73]">
-            {activeConfig.source === 'env'
+            {activeViewMode === 'RECAPS'
+              ? 'Otomatis dikelompokkan berdasarkan nomor tagihan (terbaru di atas)'
+              : activeConfig.source === 'env'
               ? 'Terhubung via Environment Variable'
               : activeConfig.source === 'localStorage'
               ? 'Terhubung via URL Web App Browser'
@@ -376,6 +492,156 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
               />
             ))}
           </div>
+        ) : activeViewMode === 'RECAPS' ? (
+          filteredRecapGroups.length === 0 ? (
+            <div
+              className="px-6 py-14 text-center max-w-md mx-auto"
+              data-testid="archive-recaps-empty"
+            >
+              <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
+                <History className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <h2 className="text-sm font-bold text-[#213448]">
+                {allRecapGroups.length === 0
+                  ? 'Belum Ada Rekapan Tagihan Dibuat'
+                  : 'Tidak Ada Rekapan yang Sesuai Filter'}
+              </h2>
+              <p className="text-xs text-[#3E5C73] mt-2 leading-relaxed">
+                {allRecapGroups.length === 0
+                  ? 'Rekapan tagihan yang telah dibuat dari menu Buat Tagihan akan otomatis tersimpan dan dapat diunduh ulang kapan saja di sini.'
+                  : 'Coba ubah kata kunci pencarian atau pilih filter klien "Semua".'}
+              </p>
+              {allRecapGroups.length > 0 && (
+                <div className="mt-5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setClientFilter('ALL');
+                    }}
+                    className="px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                  >
+                    Reset Filter
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table
+                  className="w-full text-left border-collapse"
+                  data-testid="archive-recaps-table"
+                >
+                  <thead>
+                    <tr className="border-b border-[#547792]/30 bg-[#F7F5F0]/60 text-[11px] font-bold text-[#3E5C73]">
+                      <th className="py-3 pl-5 pr-3 whitespace-nowrap">Nomor Rekapan</th>
+                      <th className="py-3 px-3 whitespace-nowrap">Klien</th>
+                      <th className="py-3 px-3 text-center whitespace-nowrap">Jumlah Unit</th>
+                      <th className="py-3 px-3 text-right whitespace-nowrap">
+                        Total Nominal Tagihan
+                      </th>
+                      <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#94B4C1]/25 text-xs">
+                    {filteredRecapGroups.map((recap) => (
+                      <tr
+                        key={recap.tagihanNumber}
+                        data-testid={`archive-recap-row-${recap.tagihanNumber}`}
+                        className="hover:bg-[#F7F5F0]/80 transition-colors"
+                      >
+                        <td className="py-3.5 pl-5 pr-3 align-middle whitespace-nowrap">
+                          <span className="font-mono text-sm font-bold text-[#213448]">
+                            {recap.label}
+                          </span>
+                          <div className="text-[11px] text-[#3E5C73] mt-0.5">
+                            {recap.records[0]?.noInvoice}
+                            {recap.records.length > 1
+                              ? ` - ${recap.records[recap.records.length - 1]?.noInvoice}`
+                              : ''}
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                          <div className="font-semibold text-[#213448]">{recap.clientLabel}</div>
+                          <div className="text-[11px] text-[#3E5C73]">
+                            {recap.clientGroup === 'GOFLEET'
+                              ? 'PT. Solusi Mobilitas Bangsa'
+                              : recap.clientGroup === 'OLX'
+                              ? 'PT. Serasi Mitra Mobil'
+                              : 'Gabungan Klien'}
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-3 align-middle text-center font-mono font-bold tabular-nums text-[#213448] whitespace-nowrap">
+                          {recap.unitCount} Unit
+                        </td>
+
+                        <td className="py-3.5 px-3 align-middle text-right font-mono font-bold tabular-nums text-[#213448] whitespace-nowrap">
+                          Rp {formatCurrencyComma(recap.totalNominal)}
+                        </td>
+
+                        <td className="py-3.5 pl-3 pr-5 align-middle text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setDetailRecap(recap)}
+                              data-testid={`recap-detail-btn-${recap.tagihanNumber}`}
+                              aria-label={`Lihat Detail Rekapan ${recap.label}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/50 border border-[#547792]/55 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-[#3E5C73]" aria-hidden="true" />
+                              <span>Lihat Detail</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRedownloadRecapPdf(recap)}
+                              disabled={downloadingPdfTagihan === recap.tagihanNumber}
+                              data-testid={`recap-download-btn-${recap.tagihanNumber}`}
+                              aria-label={`Download PDF Rekapan ${recap.label}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                            >
+                              {downloadingPdfTagihan === recap.tagihanNumber ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                              <span>Download PDF</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadRecapExcel(recap)}
+                              disabled={exportingExcelTagihan === recap.tagihanNumber}
+                              data-testid={`recap-download-excel-btn-${recap.tagihanNumber}`}
+                              aria-label={`Download Excel Rekapan ${recap.label}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                            >
+                              {exportingExcelTagihan === recap.tagihanNumber ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                              <span>Download Excel</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="px-5 py-3 border-t border-[#547792]/25 bg-[#F7F5F0]/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-[#3E5C73]">
+                  Total {filteredRecapGroups.length} rekapan ditampilkan
+                </span>
+                <div className="font-mono tabular-nums font-bold text-[#213448]">
+                  Akumulasi Nominal: Rp {formatCurrencyComma(recapGrandTotal)}
+                </div>
+              </div>
+            </>
+          )
         ) : filteredRecords.length === 0 ? (
           /* State 3: Empty (No Data or No Search Matches) */
           <div className="px-6 py-14 text-center max-w-md mx-auto" data-testid="archive-empty-state">
@@ -754,6 +1020,151 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detail Rekapan Tagihan */}
+      {detailRecap && (
+        <div
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="recap-detail-modal-title"
+          data-testid="recap-detail-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setDetailRecap(null);
+            }
+          }}
+        >
+          <div className="bg-white rounded-2xl border border-[#547792]/35 shadow-xl w-full max-w-4xl overflow-hidden my-8">
+            {/* Header */}
+            <div className="px-6 py-4 bg-[#213448] text-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2
+                  id="recap-detail-modal-title"
+                  className="text-sm font-bold flex items-center gap-2"
+                >
+                  <FileCheck2 className="w-4 h-4 text-[#EAE0CF] shrink-0" aria-hidden="true" />
+                  <span>
+                    Detail Rekapan Tagihan {detailRecap.label} - {detailRecap.clientLabel}
+                  </span>
+                </h2>
+                <p className="text-[11px] text-[#94B4C1] mt-0.5">
+                  {detailRecap.unitCount} unit invoice (diurutkan dari No. Invoice terkecil ke terbesar)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailRecap(null)}
+                aria-label="Tutup Modal Detail Rekapan"
+                data-testid="recap-detail-close-btn"
+                className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Body Table */}
+            <div className="max-h-[60vh] overflow-y-auto overflow-x-auto">
+              <table className="w-full text-left border-collapse" data-testid="recap-detail-table">
+                <thead className="sticky top-0 bg-[#F7F5F0] border-b border-[#547792]/30 text-[11px] font-bold text-[#3E5C73]">
+                  <tr>
+                    <th className="py-2.5 pl-5 pr-2 text-center whitespace-nowrap">No.</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Tanggal SPO</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">No. SPO</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">No. Invoice</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Jenis Mobil</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">No. Polisi</th>
+                    <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#94B4C1]/25 text-xs">
+                  {detailRecap.records.map((rec, index) => {
+                    const tanggalSpo =
+                      getRecordDisplayTanggalSpo(rec) || rec.tanggalInvoice || '-';
+                    const noSpo = getRecordDisplayNoSpo(rec);
+                    const model = getRecordDisplayModel(rec).toUpperCase();
+                    return (
+                      <tr key={rec.id} className="hover:bg-[#F7F5F0]/60">
+                        <td className="py-2.5 pl-5 pr-2 text-center font-mono tabular-nums text-[#3E5C73]">
+                          {index + 1}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap text-[#213448] text-[11px]">
+                          {tanggalSpo}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-[#213448] whitespace-nowrap">
+                          {noSpo}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-[#213448] whitespace-nowrap">
+                          {rec.noInvoice}
+                        </td>
+                        <td
+                          className="py-2.5 px-3 text-[#213448] text-[11px] max-w-[180px] truncate"
+                          title={model}
+                        >
+                          {model}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono font-semibold text-[#213448] whitespace-nowrap">
+                          {rec.noPolisi.toUpperCase()}
+                        </td>
+                        <td className="py-2.5 pl-3 pr-5 text-right font-mono font-bold tabular-nums text-[#213448] whitespace-nowrap">
+                          Rp {formatCurrencyComma(rec.grandTotal)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 bg-[#F7F5F0]/90 border-t border-[#547792]/25 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-[#3E5C73]">
+                Total Tagihan {detailRecap.label}:{' '}
+                <strong className="font-mono text-sm text-[#213448] tabular-nums ml-1">
+                  Rp {formatCurrencyComma(detailRecap.totalNominal)}
+                </strong>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDetailRecap(null)}
+                  className="px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/55 rounded-lg transition-colors cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRedownloadRecapPdf(detailRecap)}
+                  disabled={downloadingPdfTagihan === detailRecap.tagihanNumber}
+                  data-testid="recap-detail-download-pdf-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                >
+                  {downloadingPdfTagihan === detailRecap.tagihanNumber ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadRecapExcel(detailRecap)}
+                  disabled={exportingExcelTagihan === detailRecap.tagihanNumber}
+                  data-testid="recap-detail-download-excel-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                >
+                  {exportingExcelTagihan === detailRecap.tagihanNumber ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>Download Excel</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
