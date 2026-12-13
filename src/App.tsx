@@ -1120,24 +1120,28 @@ export default function App() {
       </div>
 
       {/* Kontainer Khusus Cetak A4 (100% tanpa scale/transform/padding workspace) */}
-      <div
-        className="hidden print:block print-sheet-root"
-        data-testid="print-sheet-root"
-      >
-        {activePage === 'PKB' ? (
-          <PkbPaperPreview
-            data={pkbData}
-            templateStyle={templateStyle}
-            isPrintMode
-          />
-        ) : (
-          <InvoicePaperPreview
-            data={invoiceData}
-            templateStyle={templateStyle}
-            isPrintMode
-          />
-        )}
-      </div>
+      {(activePage === 'INVOICE' || activePage === 'PKB') && (
+        <div
+          className="hidden print:block print-sheet-root"
+          data-testid="print-sheet-root"
+        >
+          <Suspense fallback={null}>
+            {activePage === 'PKB' ? (
+              <PkbPaperPreview
+                data={pkbData}
+                templateStyle={templateStyle}
+                isPrintMode
+              />
+            ) : (
+              <InvoicePaperPreview
+                data={invoiceData}
+                templateStyle={templateStyle}
+                isPrintMode
+              />
+            )}
+          </Suspense>
+        </div>
+      )}
     </>
   );
 }
