@@ -14,7 +14,6 @@ import {
   X,
 } from 'lucide-react';
 import { ClientPresetId, SavedInvoiceRecord } from '../types/invoice';
-import { generateBillingExcel } from '../utils/billingExcelGenerator';
 import {
   calculateBillingGrandTotal,
   DEFAULT_BILLING_RECIPIENT,
@@ -245,6 +244,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
     if (exportingExcelTagihan) return;
     setExportingExcelTagihan(recap.tagihanNumber);
     try {
+      const { generateBillingExcel } = await import('../utils/billingExcelGenerator');
       await generateBillingExcel(recap.records, recap.tagihanNumber, formatIndonesianDate());
     } finally {
       setExportingExcelTagihan(null);
@@ -1216,7 +1216,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                 </div>
               </div>
 
-              {/* Input Tanggal Rekapan & Nama Penerima */}
+              {/* Input Tanggal Rekapan & Nama Yang Mengetahui */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
@@ -1240,7 +1240,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                     htmlFor="billing-nama-penerima"
                     className="block text-xs font-semibold text-[#213448] mb-1.5"
                   >
-                    Nama Penerima
+                    Nama Yang Mengetahui
                   </label>
                   <input
                     id="billing-nama-penerima"

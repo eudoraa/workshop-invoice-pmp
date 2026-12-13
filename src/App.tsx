@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,16 +18,33 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { CreateBillingView } from './components/CreateBillingView';
 import { DashboardView } from './components/DashboardView';
-import { FloatingCalculator } from './components/FloatingCalculator';
-import { InvoiceArchiveView } from './components/InvoiceArchiveView';
-import { InvoiceFormPanel } from './components/InvoiceFormPanel';
-import { InvoicePaperPreview } from './components/InvoicePaperPreview';
-import { PkbFormPanel } from './components/PkbFormPanel';
-import { PkbPaperPreview } from './components/PkbPaperPreview';
 import { Sidebar } from './components/Sidebar';
-import { SpoModal } from './components/SpoModal';
+
+const CreateBillingView = lazy(() =>
+  import('./components/CreateBillingView').then((m) => ({ default: m.CreateBillingView }))
+);
+const FloatingCalculator = lazy(() =>
+  import('./components/FloatingCalculator').then((m) => ({ default: m.FloatingCalculator }))
+);
+const InvoiceArchiveView = lazy(() =>
+  import('./components/InvoiceArchiveView').then((m) => ({ default: m.InvoiceArchiveView }))
+);
+const InvoiceFormPanel = lazy(() =>
+  import('./components/InvoiceFormPanel').then((m) => ({ default: m.InvoiceFormPanel }))
+);
+const InvoicePaperPreview = lazy(() =>
+  import('./components/InvoicePaperPreview').then((m) => ({ default: m.InvoicePaperPreview }))
+);
+const PkbFormPanel = lazy(() =>
+  import('./components/PkbFormPanel').then((m) => ({ default: m.PkbFormPanel }))
+);
+const PkbPaperPreview = lazy(() =>
+  import('./components/PkbPaperPreview').then((m) => ({ default: m.PkbPaperPreview }))
+);
+const SpoModal = lazy(() =>
+  import('./components/SpoModal').then((m) => ({ default: m.SpoModal }))
+);
 import {
   CalculatorState,
   createInitialCalculatorState,
@@ -72,8 +89,6 @@ import {
   saveInvoiceToCloud,
   upsertSavedRecordLocally,
 } from './utils/invoiceStorage';
-import { generateAndDownloadInvoicePdf } from './utils/pdfGenerator';
-import { generatePkbPdf } from './utils/pkbPdfGenerator';
 
 const INVOICE_STORAGE_KEY = 'pmp_workshop_invoice_state_v1';
 const PKB_STORAGE_KEY = 'pmp_workshop_pkb_state_v1';
@@ -435,17 +450,19 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activePage, handlePrint]);
 
-  const handleDownloadPdfClick = () => {
+  const handleDownloadPdfClick = async () => {
     if (activePage === 'INVOICE') {
       setDownloadModalError('');
       setIsDownloadConfirmOpen(true);
       return;
     }
+    const { generatePkbPdf } = await import('./utils/pkbPdfGenerator');
     generatePkbPdf(pkbData, templateStyle);
     setToastMessage(`Mengunduh ${targetFilename}`);
   };
 
-  const handleDownloadOnly = () => {
+  const handleDownloadOnly = async () => {
+    const { generateAndDownloadInvoicePdf } = await import('./utils/pdfGenerator');
     generateAndDownloadInvoicePdf(invoiceData, templateStyle);
     setIsDownloadConfirmOpen(false);
     setDownloadModalError('');
@@ -484,6 +501,7 @@ export default function App() {
         hasUnsavedInvoice: false,
         hasUnsavedPkb: prev?.hasUnsavedPkb ?? false,
       }));
+      const { generateAndDownloadInvoicePdf } = await import('./utils/pdfGenerator');
       generateAndDownloadInvoicePdf(invoiceData, templateStyle);
       setIsDownloadConfirmOpen(false);
       setToastMessage(
@@ -730,30 +748,48 @@ export default function App() {
               }}
             />
           ) : activePage === 'ARCHIVE' ? (
-            <InvoiceArchiveView
-              records={archivedInvoices}
-              isLoading={isArchiveLoading}
-              errorMessage={archiveError}
-              onRefresh={refreshArchive}
-              onOpenInvoice={handleOpenArchivedInvoice}
-              onDeleteInvoice={handleDeleteArchivedInvoice}
-              onNavigateToCreate={() => setActivePage('INVOICE')}
-              isSettingsModalOpen={isSheetsSettingsModalOpen}
-              onOpenSettingsModal={() => setIsSheetsSettingsModalOpen(true)}
-              onCloseSettingsModal={() => setIsSheetsSettingsModalOpen(false)}
-            />
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-16 text-xs text-[#3E5C73] gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#547792]" aria-hidden="true" />
+                  <span>Memuat halaman Arsip Invoice...</span>
+                </div>
+              }
+            >
+              <InvoiceArchiveView
+                records={archivedInvoices}
+                isLoading={isArchiveLoading}
+                errorMessage={archiveError}
+                onRefresh={refreshArchive}
+                onOpenInvoice={handleOpenArchivedInvoice}
+                onDeleteInvoice={handleDeleteArchivedInvoice}
+                onNavigateToCreate={() => setActivePage('INVOICE')}
+                isSettingsModalOpen={isSheetsSettingsModalOpen}
+                onOpenSettingsModal={() => setIsSheetsSettingsModalOpen(true)}
+                onCloseSettingsModal={() => setIsSheetsSettingsModalOpen(false)}
+              />
+            </Suspense>
           ) : activePage === 'BILLING' ? (
-            <CreateBillingView
-              records={archivedInvoices}
-              isLoading={isArchiveLoading}
-              errorMessage={archiveError}
-              onMarkInvoicesBilled={handleMarkInvoicesBilled}
-              onNavigateToArchiveSettings={() => {
-                setActivePage('ARCHIVE');
-                setIsSheetsSettingsModalOpen(true);
-              }}
-              onNavigateToCreateInvoice={() => setActivePage('INVOICE')}
-            />
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-16 text-xs text-[#3E5C73] gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#547792]" aria-hidden="true" />
+                  <span>Memuat halaman Buat Tagihan...</span>
+                </div>
+              }
+            >
+              <CreateBillingView
+                records={archivedInvoices}
+                isLoading={isArchiveLoading}
+                errorMessage={archiveError}
+                onMarkInvoicesBilled={handleMarkInvoicesBilled}
+                onNavigateToArchiveSettings={() => {
+                  setActivePage('ARCHIVE');
+                  setIsSheetsSettingsModalOpen(true);
+                }}
+                onNavigateToCreateInvoice={() => setActivePage('INVOICE')}
+              />
+            </Suspense>
           ) : (
             <>
               {/* Tab Switcher Mobile (Form Input / Preview A4) */}
@@ -792,92 +828,109 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                {/* Panel Kiri: Form Pengaturan & Input */}
-                <div
-                  className={`no-print xl:col-span-5 ${
-                    mobileTab === 'FORM' ? 'block' : 'hidden xl:block'
-                  }`}
-                >
-                  {activePage === 'INVOICE' ? (
-                    <InvoiceFormPanel
-                      data={invoiceData}
-                      onChange={handleInvoiceFormChange}
-                      editingInvoiceNo={editingInvoice ? editingInvoice.noInvoice : null}
-                      onExitEditMode={() => setEditingInvoice(null)}
-                    />
-                  ) : (
-                    <PkbFormPanel
-                      data={pkbData}
-                      linkedNoInv={invoiceData.noInv}
-                      activeInvoicePreset={invoiceData.presetId}
-                      onChange={handlePkbFormChange}
-                    />
-                  )}
-                </div>
+              <Suspense
+                fallback={
+                  <div className="flex items-center justify-center py-16 text-xs text-[#3E5C73] gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#547792]" aria-hidden="true" />
+                    <span>Memuat editor dokumen...</span>
+                  </div>
+                }
+              >
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                  {/* Panel Kiri: Form Pengaturan & Input */}
+                  <div
+                    className={`no-print xl:col-span-5 ${
+                      mobileTab === 'FORM' ? 'block' : 'hidden xl:block'
+                    }`}
+                  >
+                    {activePage === 'INVOICE' ? (
+                      <InvoiceFormPanel
+                        data={invoiceData}
+                        onChange={handleInvoiceFormChange}
+                        editingInvoiceNo={editingInvoice ? editingInvoice.noInvoice : null}
+                        onExitEditMode={() => setEditingInvoice(null)}
+                      />
+                    ) : (
+                      <PkbFormPanel
+                        data={pkbData}
+                        linkedNoInv={invoiceData.noInv}
+                        activeInvoicePreset={invoiceData.presetId}
+                        onChange={handlePkbFormChange}
+                      />
+                    )}
+                  </div>
 
-                {/* Panel Kanan: Live Preview Kertas A4 (Kertas putih #FFFFFF di dalam bingkai #EAE0CF/35) */}
-                <div
-                  className={`xl:col-span-7 ${
-                    mobileTab === 'PREVIEW' ? 'block' : 'hidden xl:block'
-                  }`}
-                >
-                  <div className="bg-[#EAE0CF]/35 rounded-2xl p-4 sm:p-5 border border-[#94B4C1]/35 overflow-x-auto">
-                    <div className="no-print flex items-center justify-between mb-3 px-1">
-                      <span className="text-xs font-semibold text-[#213448]">
-                        {activePage === 'INVOICE'
-                          ? 'Live Preview Kertas A4 Invoice (Identik Cetak & PDF Vektor)'
-                          : 'Live Preview Kertas A4 PKB (Identik Cetak & PDF Vektor)'}
-                      </span>
-                      <span className="text-xs font-mono text-[#3E5C73] tabular-nums">
-                        210mm × 297mm
-                      </span>
-                    </div>
-                    <div className="min-w-[680px]">
-                      {activePage === 'INVOICE' ? (
-                        <InvoicePaperPreview
-                          data={invoiceData}
-                          templateStyle={templateStyle}
-                        />
-                      ) : (
-                        <PkbPaperPreview
-                          data={pkbData}
-                          templateStyle={templateStyle}
-                        />
-                      )}
+                  {/* Panel Kanan: Live Preview Kertas A4 (Kertas putih #FFFFFF di dalam bingkai #EAE0CF/35) */}
+                  <div
+                    className={`xl:col-span-7 ${
+                      mobileTab === 'PREVIEW' ? 'block' : 'hidden xl:block'
+                    }`}
+                  >
+                    <div className="bg-[#EAE0CF]/35 rounded-2xl p-4 sm:p-5 border border-[#94B4C1]/35 overflow-x-auto">
+                      <div className="no-print flex items-center justify-between mb-3 px-1">
+                        <span className="text-xs font-semibold text-[#213448]">
+                          {activePage === 'INVOICE'
+                            ? 'Live Preview Kertas A4 Invoice (Identik Cetak & PDF Vektor)'
+                            : 'Live Preview Kertas A4 PKB (Identik Cetak & PDF Vektor)'}
+                        </span>
+                        <span className="text-xs font-mono text-[#3E5C73] tabular-nums">
+                          210mm × 297mm
+                        </span>
+                      </div>
+                      <div className="min-w-[680px]">
+                        {activePage === 'INVOICE' ? (
+                          <InvoicePaperPreview
+                            data={invoiceData}
+                            templateStyle={templateStyle}
+                          />
+                        ) : (
+                          <PkbPaperPreview
+                            data={pkbData}
+                            templateStyle={templateStyle}
+                          />
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </Suspense>
             </>
           )}
         </main>
       </div>
 
       {/* Floating Windows Standard Calculator */}
-      <FloatingCalculator
-        isOpen={isCalculatorOpen}
-        isMinimized={isCalculatorMinimized}
-        state={calculatorState}
-        onStateChange={setCalculatorState}
-        onMinimize={() => setIsCalculatorMinimized(true)}
-        onRestore={() => setIsCalculatorMinimized(false)}
-        onClose={() => {
-          setIsCalculatorOpen(false);
-          setIsCalculatorMinimized(false);
-        }}
-      />
+      {isCalculatorOpen && (
+        <Suspense fallback={null}>
+          <FloatingCalculator
+            isOpen={isCalculatorOpen}
+            isMinimized={isCalculatorMinimized}
+            state={calculatorState}
+            onStateChange={setCalculatorState}
+            onMinimize={() => setIsCalculatorMinimized(true)}
+            onRestore={() => setIsCalculatorMinimized(false)}
+            onClose={() => {
+              setIsCalculatorOpen(false);
+              setIsCalculatorMinimized(false);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Modal Ekstrak SPO / PO */}
-      <SpoModal
-        isOpen={isSpoModalOpen}
-        onClose={() => setIsSpoModalOpen(false)}
-        onApplyExtraction={handleApplySpoExtraction}
-        invoiceYear={extractYearFromInvoiceDate(
-          invoiceData.tglInv,
-          invoiceData.tglInvIso
-        )}
-      />
+      {isSpoModalOpen && (
+        <Suspense fallback={null}>
+          <SpoModal
+            isOpen={isSpoModalOpen}
+            onClose={() => setIsSpoModalOpen(false)}
+            onApplyExtraction={handleApplySpoExtraction}
+            invoiceYear={extractYearFromInvoiceDate(
+              invoiceData.tglInv,
+              invoiceData.tglInvIso
+            )}
+          />
+        </Suspense>
+      )}
 
       {/* Modal Konfirmasi Download PDF Invoice */}
       {isDownloadConfirmOpen && (

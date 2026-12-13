@@ -1,12 +1,22 @@
-import * as pdfjsLib from 'pdfjs-dist';
-
-// Configure CDN worker matching the installed pdfjs-dist version
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
-
 interface PositionedTextItem {
   str: string;
   x: number;
   y: number;
+}
+
+let pdfJsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
+
+async function getPdfJs() {
+  if (!pdfJsPromise) {
+    pdfJsPromise = Promise.all([
+      import('pdfjs-dist'),
+      import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ]).then(([pdfjsLib, workerModule]) => {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
+      return pdfjsLib;
+    });
+  }
+  return pdfJsPromise;
 }
 
 /**
@@ -16,6 +26,7 @@ interface PositionedTextItem {
  * so table rows stay intact.
  */
 export async function extractTextFromPdfFile(file: File): Promise<string> {
+  const pdfjsLib = await getPdfJs();
   const arrayBuffer = await file.arrayBuffer();
   const loadingTask = pdfjsLib.getDocument({
     data: new Uint8Array(arrayBuffer),

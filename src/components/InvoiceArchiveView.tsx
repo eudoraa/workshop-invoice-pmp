@@ -7,8 +7,10 @@ import {
   ChevronUp,
   CloudOff,
   Copy,
-  FolderOpen,
+  Download,
+  Eye,
   Loader2,
+  Pencil,
   RefreshCw,
   Search,
   Settings,
@@ -26,8 +28,10 @@ import {
   getRecordDisplayNoSpo,
   getRecordDisplayTanggalSpo,
   hasBillingStatus,
+  parseSavedInvoicePayload,
   setLocalGoogleSheetUrl,
 } from '../utils/invoiceStorage';
+import { InvoicePaperPreview } from './InvoicePaperPreview';
 
 interface InvoiceArchiveViewProps {
   records: SavedInvoiceRecord[];
@@ -57,6 +61,15 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [clientFilter, setClientFilter] = useState<'ALL' | ClientPresetId>('ALL');
 
+  // Read-only invoice preview modal state
+  const [previewRecord, setPreviewRecord] = useState<SavedInvoiceRecord | null>(null);
+  const [isDownloadingPreviewPdf, setIsDownloadingPreviewPdf] = useState<boolean>(false);
+
+  const parsedPreview = useMemo(() => {
+    if (!previewRecord) return null;
+    return parseSavedInvoicePayload(previewRecord);
+  }, [previewRecord]);
+
   // Delete confirmation modal state
   const [deleteTarget, setDeleteTarget] = useState<SavedInvoiceRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
@@ -78,18 +91,27 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   }, [isSettingsModalOpen]);
 
   useEffect(() => {
-    if (!isSettingsModalOpen && !deleteTarget) return;
+    if (!isSettingsModalOpen && !deleteTarget && !previewRecord) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (isSettingsModalOpen && !isSavingSettings) {
-        onCloseSettingsModal();
-      } else if (deleteTarget && !isDeleting) {
+      if (deleteTarget && !isDeleting) {
         setDeleteTarget(null);
+      } else if (previewRecord) {
+        setPreviewRecord(null);
+      } else if (isSettingsModalOpen && !isSavingSettings) {
+        onCloseSettingsModal();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSettingsModalOpen, isSavingSettings, deleteTarget, isDeleting, onCloseSettingsModal]);
+  }, [
+    isSettingsModalOpen,
+    isSavingSettings,
+    deleteTarget,
+    isDeleting,
+    previewRecord,
+    onCloseSettingsModal,
+  ]);
 
   const filteredRecords = useMemo(
     () => filterSavedInvoices(records, searchQuery, clientFilter),
@@ -510,12 +532,23 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                           <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => setPreviewRecord(record)}
+                              data-testid={`archive-view-${record.id}`}
+                              aria-label={`Lihat pratinjau invoice ${record.noInvoice}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-2 min-h-[44px] sm:min-h-0 sm:px-2 sm:py-1.5 text-[11px] font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/60 border border-[#547792]/45 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              <Eye className="w-3 h-3" aria-hidden="true" />
+                              <span>Lihat</span>
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => onOpenInvoice(record)}
-                              data-testid={`archive-open-${record.id}`}
+                              data-testid={`archive-edit-${record.id}`}
+                              aria-label={`Edit invoice ${record.noInvoice}`}
                               className="inline-flex items-center gap-1 px-2.5 py-2 min-h-[44px] sm:min-h-0 sm:px-2 sm:py-1.5 text-[11px] font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                             >
-                              <FolderOpen className="w-3 h-3" aria-hidden="true" />
-                              <span>Buka / Edit</span>
+                              <Pencil className="w-3 h-3" aria-hidden="true" />
+                              <span>Edit</span>
                             </button>
                             <button
                               type="button"
@@ -721,6 +754,127 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Pratinjau Invoice (Hanya Lihat) */}
+      {previewRecord && parsedPreview && (
+        <div
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 flex items-center justify-center p-2 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="archive-preview-modal-title"
+          data-testid="archive-preview-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setPreviewRecord(null);
+            }
+          }}
+        >
+          <div className="bg-white rounded-2xl border border-[#547792]/35 shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+            {/* Header Modal */}
+            <div className="px-4 sm:px-6 py-3.5 bg-[#213448] text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Eye className="w-4 h-4 text-[#EAE0CF] shrink-0" aria-hidden="true" />
+                  <h2 id="archive-preview-modal-title" className="text-sm font-bold">
+                    Pratinjau Invoice (Hanya Lihat)
+                  </h2>
+                  <span className="px-2 py-0.5 rounded bg-[#547792]/45 text-[#EAE0CF] font-mono text-[11px] font-semibold">
+                    {previewRecord.noInvoice}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#EAE0CF]/80 mt-0.5 truncate">
+                  {previewRecord.noPolisi} · {getRecordDisplayModel(previewRecord)} ·{' '}
+                  {previewRecord.klien}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewRecord(null)}
+                aria-label="Tutup pratinjau invoice"
+                data-testid="archive-preview-close-btn"
+                className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Paper Preview Canvas */}
+            <div className="flex-1 overflow-y-auto overflow-x-auto bg-[#F0ECE3] p-3 sm:p-6">
+              <div className="min-w-[680px] max-w-[780px] mx-auto shadow-md rounded-sm">
+                <InvoicePaperPreview
+                  data={parsedPreview.invoiceData}
+                  templateStyle={parsedPreview.templateType}
+                />
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="px-4 sm:px-6 py-3 bg-white border-t border-[#547792]/25 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+              <div className="text-[11px] text-[#3E5C73] flex flex-wrap items-center gap-2">
+                <span>
+                  Tgl: <strong className="text-[#213448]">{previewRecord.tanggalInvoice}</strong>
+                </span>
+                {hasBillingStatus(previewRecord.statusTagihan) && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {previewRecord.statusTagihan}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewRecord(null)}
+                  data-testid="archive-preview-dismiss-btn"
+                  className="px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/50 rounded-lg transition-colors cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  disabled={isDownloadingPreviewPdf}
+                  onClick={async () => {
+                    if (isDownloadingPreviewPdf) return;
+                    setIsDownloadingPreviewPdf(true);
+                    try {
+                      const { generateAndDownloadInvoicePdf } = await import(
+                        '../utils/pdfGenerator'
+                      );
+                      generateAndDownloadInvoicePdf(
+                        parsedPreview.invoiceData,
+                        parsedPreview.templateType
+                      );
+                    } finally {
+                      setIsDownloadingPreviewPdf(false);
+                    }
+                  }}
+                  data-testid="archive-preview-download-btn"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-[#EAE0CF] hover:bg-[#DFD2BC] border border-[#547792]/35 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isDownloadingPreviewPdf ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = previewRecord;
+                    setPreviewRecord(null);
+                    onOpenInvoice(target);
+                  }}
+                  data-testid="archive-preview-edit-btn"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Edit Invoice</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
