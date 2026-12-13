@@ -30,15 +30,15 @@ export function generatePkbPdf(
 
   const pageWidth = 210;
   const pageHeight = 297;
-  const marginX = 15;
-  const rightEdge = pageWidth - marginX; // 195mm
+  const marginX = 10;
+  const rightEdge = pageWidth - marginX; // 200mm
 
-  let y = 14;
+  let y = 9;
 
   const ensureSpace = (neededMm: number) => {
-    if (y + neededMm > pageHeight - 15) {
+    if (y + neededMm > pageHeight - 12) {
       doc.addPage();
-      y = 15;
+      y = 10;
     }
   };
 
@@ -49,28 +49,28 @@ export function generatePkbPdf(
   // 1. KOP SURAT PKB
   // =========================================================================
   // Left: Larger PMP Logo (width 34mm, height 17mm)
-  doc.addImage(PMP_LOGO_BASE64, 'PNG', 18, 14, 34, 17);
+  doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX + 2, 9, 34, 17);
 
   // Workshop identity side-by-side to the right of PMP Logo
-  const identityX = 55;
+  const identityX = marginX + 39;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
-  doc.text(PKB_WORKSHOP_INFO.name, identityX, 18.5);
+  doc.text(PKB_WORKSHOP_INFO.name, identityX, 13.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(PKB_WORKSHOP_INFO.addressLine1, identityX, 23.5);
-  doc.text(PKB_WORKSHOP_INFO.addressLine2, identityX, 28);
+  doc.text(PKB_WORKSHOP_INFO.addressLine1, identityX, 18.5);
+  doc.text(PKB_WORKSHOP_INFO.addressLine2, identityX, 23);
 
   // Right Top: Perintah Kerja Bengkel / Service (centered on right block)
-  const rightTitleCenterX = 172;
+  const rightTitleCenterX = rightEdge - 24;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
-  doc.text(PKB_WORKSHOP_INFO.titleLine1, rightTitleCenterX, 21, { align: 'center' });
-  doc.text(PKB_WORKSHOP_INFO.titleLine2, rightTitleCenterX, 25.5, { align: 'center' });
+  doc.text(PKB_WORKSHOP_INFO.titleLine1, rightTitleCenterX, 16, { align: 'center' });
+  doc.text(PKB_WORKSHOP_INFO.titleLine2, rightTitleCenterX, 20.5, { align: 'center' });
 
   // Horizontal divider line directly below Kop Surat
-  y = 33.5;
+  y = 28.5;
   doc.setLineWidth(0.35);
   doc.line(marginX, y, rightEdge, y);
 
@@ -101,8 +101,8 @@ export function generatePkbPdf(
   doc.text(data.typeModel || '-', leftValX, infoTopY + 12);
 
   // Right Column (Tanggal and KM values right-aligned at right edge)
-  const rightLabelX = 128;
-  const rightColonX = 154;
+  const rightLabelX = rightEdge - 67;
+  const rightColonX = rightEdge - 41;
   const rightValEdge = rightEdge - 1;
 
   doc.text('Tanggal', rightLabelX, infoTopY);
@@ -118,15 +118,15 @@ export function generatePkbPdf(
   // =========================================================================
   // 3 & 4. TABEL RINCIAN JASA & RINCIAN PART
   // =========================================================================
-  const colNoCenter = marginX + 6; // 21mm
-  const colDescLeft = marginX + 14; // 29mm
-  const colDescCenter = marginX + 54; // 69mm
-  const colQtyCenter = marginX + 98; // 113mm
-  const colPriceRpLeft = marginX + 112; // 127mm
-  const colPriceRight = marginX + 140; // 155mm
+  const colNoCenter = marginX + 6;
+  const colDescLeft = marginX + 14;
+  const colQtyCenter = rightEdge - 82;
+  const colDescCenter = (colDescLeft + colQtyCenter - 6) / 2;
+  const colPriceRpLeft = rightEdge - 68;
+  const colPriceRight = rightEdge - 40;
   const colPriceCenter = (colPriceRpLeft + colPriceRight) / 2;
-  const colBiayaRpLeft = marginX + 150; // 165mm
-  const colBiayaRight = rightEdge - 1; // 194mm
+  const colBiayaRpLeft = rightEdge - 30;
+  const colBiayaRight = rightEdge - 1;
   const colBiayaCenter = (colBiayaRpLeft + colBiayaRight) / 2;
 
   const renderPkbSection = (
@@ -186,7 +186,7 @@ export function generatePkbPdf(
         const rowTotal = unitPrice * qty;
 
         doc.text(String(idx + 1), colNoCenter, y, { align: 'center' });
-        const descLines = doc.splitTextToSize(item.nama || '-', 74);
+        const descLines = doc.splitTextToSize(item.nama || '-', 84);
         doc.text(descLines, colDescLeft, y);
 
         doc.text(String(qty), colQtyCenter, y, { align: 'center' });

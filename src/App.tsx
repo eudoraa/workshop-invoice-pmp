@@ -491,10 +491,15 @@ export default function App() {
         existingId,
         existingStatusTagihan: preservedStatus,
       });
+      const downloadedFilename = targetFilename;
       setArchivedInvoices((prev) => upsertSavedRecordLocally(prev, savedRecord, isEdit));
       setArchiveError('');
       setSheetsStatus('ok');
-      // Immediately reset editingInvoice to null so subsequent saves create a fresh record
+      const { generateAndDownloadInvoicePdf } = await import('./utils/pdfGenerator');
+      generateAndDownloadInvoicePdf(invoiceData, templateStyle);
+
+      // Immediately reset form & edit state after successful Save & Download
+      setInvoiceData(createInitialInvoiceData());
       setEditingInvoice(null);
       setDraftMeta((prev) => ({
         type: 'PKB',
@@ -502,13 +507,16 @@ export default function App() {
         hasUnsavedInvoice: false,
         hasUnsavedPkb: prev?.hasUnsavedPkb ?? false,
       }));
-      const { generateAndDownloadInvoicePdf } = await import('./utils/pdfGenerator');
-      generateAndDownloadInvoicePdf(invoiceData, templateStyle);
+      try {
+        localStorage.removeItem(INVOICE_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
       setIsDownloadConfirmOpen(false);
       setToastMessage(
         isEdit
-          ? `Perubahan invoice disimpan ke Arsip & mengunduh ${targetFilename}`
-          : `Invoice baru disimpan ke Arsip & mengunduh ${targetFilename}`
+          ? `Perubahan invoice disimpan ke Arsip & mengunduh ${downloadedFilename}. Form dikosongkan.`
+          : `Invoice baru disimpan ke Arsip & mengunduh ${downloadedFilename}. Form dikosongkan.`
       );
     } catch (err: unknown) {
       const msg =

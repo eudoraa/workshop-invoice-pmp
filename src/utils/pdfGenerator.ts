@@ -32,16 +32,16 @@ export function generateAndDownloadInvoicePdf(
 
   const pageWidth = 210;
   const pageHeight = 297;
-  const marginX = 15;
-  const rightEdge = pageWidth - marginX; // 195mm
+  const marginX = 10;
+  const rightEdge = pageWidth - marginX; // 200mm
   const centerX = pageWidth / 2; // 105mm
 
-  let y = 12;
+  let y = 9;
 
   const ensureSpace = (neededMm: number) => {
-    if (y + neededMm > pageHeight - 15) {
+    if (y + neededMm > pageHeight - 12) {
       doc.addPage();
-      y = 15;
+      y = 10;
     }
   };
 
@@ -52,10 +52,10 @@ export function generateAndDownloadInvoicePdf(
   // 1. KOP SURAT (HEADER)
   // =========================================================================
   // Left Top: Official PMP Logo Image (proportional 2:1 ratio -> width 18mm, height 9mm)
-  doc.addImage(PMP_LOGO_BASE64, 'PNG', 15, 12, 18, 9);
+  doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX, 9, 18, 9);
 
-  // Workshop Identity directly under PMP Logo (starting at Y = 25)
-  let leftY = 25;
+  // Workshop Identity directly under PMP Logo (starting at Y = 22)
+  let leftY = 22;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.text(WORKSHOP_INFO.name, marginX, leftY);
@@ -70,8 +70,8 @@ export function generateAndDownloadInvoicePdf(
   doc.text(WORKSHOP_INFO.phone, marginX, leftY);
 
   // Right Top: Kategori Pekerjaan, Email, NPWP (left-aligned inside right block)
-  const rightBlockX = 132;
-  let rightY = 23;
+  const rightBlockX = 136;
+  let rightY = 20;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.text((data.kategoriPekerjaan || '').toUpperCase(), rightBlockX, rightY);
@@ -123,8 +123,8 @@ export function generateAndDownloadInvoicePdf(
   clientY += addr2Lines.length * 4.0;
 
   // Right Column: Informasi Bengkel
-  const workshopInfoX = 132;
-  const colonX = 152;
+  const workshopInfoX = 136;
+  const colonX = 156;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.text('Informasi Bengkel', workshopInfoX, infoStartY);
@@ -157,9 +157,9 @@ export function generateAndDownloadInvoicePdf(
 
   y += 4.5;
   const colPolisiX = marginX + 2;
-  const colModelX = marginX + 42;
-  const colTahunX = marginX + 102;
-  const colSpoX = marginX + 128;
+  const colModelX = marginX + 44;
+  const colTahunX = marginX + 108;
+  const colSpoX = marginX + 134;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
@@ -182,16 +182,16 @@ export function generateAndDownloadInvoicePdf(
   // =========================================================================
   // 4. TABEL LIST JASA & LIST SPAREPART (HANYA GARIS HORIZONTAL)
   // =========================================================================
-  // Column coordinates (total width = 180mm: 15mm to 195mm)
-  const colNoCenter = marginX + 6; // 21mm
-  const colDescLeft = marginX + 14; // 29mm
-  const colDescCenter = marginX + 62; // 77mm
-  const colPriceRpLeft = marginX + 108; // 123mm
-  const colPriceRight = marginX + 136; // 151mm
+  // Column coordinates (total width = 190mm: 10mm to 200mm)
+  const colNoCenter = marginX + 6;
+  const colDescLeft = marginX + 14;
+  const colPriceRpLeft = rightEdge - 72;
+  const colPriceRight = rightEdge - 44;
+  const colDescCenter = (colDescLeft + colPriceRpLeft) / 2;
   const colPriceCenter = (colPriceRpLeft + colPriceRight) / 2;
-  const colQtyCenter = marginX + 145; // 160mm
-  const colAmountRpLeft = marginX + 153; // 168mm
-  const colAmountRight = rightEdge - 1; // 194mm
+  const colQtyCenter = rightEdge - 35;
+  const colAmountRpLeft = rightEdge - 27;
+  const colAmountRight = rightEdge - 1;
   const colAmountCenter = (colAmountRpLeft + colAmountRight) / 2;
 
   const renderItemsSection = (
@@ -247,7 +247,7 @@ export function generateAndDownloadInvoicePdf(
         const rowTotal = unitPrice * qty;
 
         doc.text(String(idx + 1), colNoCenter, y, { align: 'center' });
-        const descLines = doc.splitTextToSize(item.nama || '-', 76);
+        const descLines = doc.splitTextToSize(item.nama || '-', 86);
         doc.text(descLines, colDescLeft, y);
 
         doc.text('Rp', colPriceRpLeft, y);
@@ -270,8 +270,8 @@ export function generateAndDownloadInvoicePdf(
 
     // Subtotal row below closing line
     y += 5;
-    const subtotalLabelX = marginX + 108;
-    const subtotalColonX = marginX + 148;
+    const subtotalLabelX = colPriceRpLeft;
+    const subtotalColonX = rightEdge - 32;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.text(subtotalLabel, subtotalLabelX, y);
@@ -295,8 +295,8 @@ export function generateAndDownloadInvoicePdf(
   );
 
   // Optional PPN & PPh rows above Total
-  const summaryLabelX = marginX + 108;
-  const summaryColonX = marginX + 148;
+  const summaryLabelX = colPriceRpLeft;
+  const summaryColonX = rightEdge - 32;
 
   if (data.enablePpn) {
     ensureSpace(8);
@@ -359,7 +359,7 @@ export function generateAndDownloadInvoicePdf(
   doc.text(WORKSHOP_INFO.bankCity, marginX, bankY);
 
   // Right Column: Tanda Tangan (Center-aligned on Right Block)
-  const sigCenterX = 160;
+  const sigCenterX = rightEdge - 35;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.text(`Jakarta, ${data.tglInv || '-'}`, sigCenterX, footerTopY, { align: 'center' });

@@ -46,7 +46,7 @@ function drawNewGenKopHeader(
   documentTitle: string,
   categoryBadge: string
 ): number {
-  const topY = 13;
+  const topY = 9;
 
   // Left: PMP Logo (~20mm x 10mm) + Company Name & 2-line Address
   doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX, topY, 20, 10);
@@ -143,12 +143,12 @@ function drawNewGenSectionTable(
   amountColumnTitle?: string
 ): number {
   let y = startY;
-  const contentW = rightEdge - marginX; // 180mm
+  const contentW = rightEdge - marginX; // 190mm
 
   const ensureSpace = (neededMm: number) => {
-    if (y + neededMm > pageHeight - 15) {
+    if (y + neededMm > pageHeight - 12) {
       doc.addPage();
-      y = 15;
+      y = 10;
     }
   };
 
@@ -174,18 +174,18 @@ function drawNewGenSectionTable(
   doc.line(marginX, y, rightEdge, y);
   doc.line(marginX, y + headerH, rightEdge, y + headerH);
 
-  // Column x-coordinates (total 180mm: 15..195)
+  // Column x-coordinates (anchored to rightEdge across 190mm content width)
   const colNoX = marginX + 2.5;
   const colDescX = marginX + 12.5;
   const colRightEdge = rightEdge - 2.5;
 
   // Layout options:
-  // Invoice: NO (6%) | JASA/PART (46%) | HARGA SATUAN (20%) | QTY (8%) | JUMLAH (20%)
-  // PKB:     NO (6%) | JASA/PART (46%) | QTY (8%) | HARGA SATUAN (20%) | BIAYA JASA / BIAYA PART (20%)
-  const colPriceRpLeft = qtyFirst ? marginX + 109 : marginX + 94;
-  const colPriceRight = qtyFirst ? marginX + 141 : marginX + 127;
-  const colQtyCenter = qtyFirst ? marginX + 101 : marginX + 136;
-  const colAmountRpLeft = marginX + 151;
+  // Invoice: NO | JASA/PART | HARGA SATUAN | QTY | JUMLAH
+  // PKB:     NO | JASA/PART | QTY | HARGA SATUAN | BIAYA JASA / BIAYA PART
+  const colPriceRpLeft = qtyFirst ? rightEdge - 71 : rightEdge - 86;
+  const colPriceRight = qtyFirst ? rightEdge - 39 : rightEdge - 53;
+  const colQtyCenter = qtyFirst ? rightEdge - 79 : rightEdge - 44;
+  const colAmountRpLeft = rightEdge - 29;
   const colAmountRight = colRightEdge;
 
   doc.setFont('helvetica', 'bold');
@@ -213,7 +213,7 @@ function drawNewGenSectionTable(
   doc.setFontSize(8.5);
   doc.setTextColor(...INK);
 
-  const descMaxW = qtyFirst ? 78 : 78;
+  const descMaxW = Math.max(78, (qtyFirst ? colQtyCenter - 6 : colPriceRpLeft - 4) - colDescX);
 
   if (items.length === 0) {
     const rowH = 7;
@@ -290,9 +290,9 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
 
   const pageWidth = 210;
   const pageHeight = 297;
-  const marginX = 15;
-  const rightEdge = pageWidth - marginX; // 195mm
-  const contentW = rightEdge - marginX; // 180mm
+  const marginX = 10;
+  const rightEdge = pageWidth - marginX; // 200mm
+  const contentW = rightEdge - marginX; // 190mm
 
   let y = drawNewGenKopHeader(
     doc,
@@ -402,9 +402,9 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
 
   const stripCols = [
     { label: 'NO. POLISI', value: data.noPolisi || '-', x: marginX + 4 },
-    { label: 'MODEL KENDARAAN', value: data.model || '-', x: marginX + 42 },
-    { label: 'TAHUN', value: data.tahun || '-', x: marginX + 102 },
-    { label: 'NOMOR SPO', value: data.nomorSpo || '-', x: marginX + 128 },
+    { label: 'MODEL KENDARAAN', value: data.model || '-', x: marginX + 44 },
+    { label: 'TAHUN', value: data.tahun || '-', x: marginX + 108 },
+    { label: 'NOMOR SPO', value: data.nomorSpo || '-', x: marginX + 134 },
   ];
 
   stripCols.forEach((col) => {
@@ -454,13 +454,13 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
     false
   );
 
-  const colAmountRpLeft = marginX + 151;
+  const colAmountRpLeft = rightEdge - 29;
   const colAmountRight = rightEdge - 2.5;
 
   if (data.enablePpn) {
-    if (y + 8 > pageHeight - 15) {
+    if (y + 8 > pageHeight - 12) {
       doc.addPage();
-      y = 15;
+      y = 10;
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -477,9 +477,9 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
   }
 
   if (data.enablePph) {
-    if (y + 8 > pageHeight - 15) {
+    if (y + 8 > pageHeight - 12) {
       doc.addPage();
-      y = 15;
+      y = 10;
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -500,7 +500,7 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
   // =========================================================================
   if (y + 62 > pageHeight - 12) {
     doc.addPage();
-    y = 15;
+    y = 10;
   }
 
   doc.setDrawColor(...BORDER_STRONG);
@@ -509,7 +509,7 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
   y += 5.5;
 
   // Left: Informasi Bank Card
-  const bankCardW = 82;
+  const bankCardW = 86;
   const bankCardH = 29;
   doc.setFillColor(...TINT);
   doc.setDrawColor(...BORDER);
@@ -536,7 +536,7 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
   doc.text(WORKSHOP_INFO.bankCity, marginX + 4.5, y + 25.8);
 
   // Right Top: Kotak Sorotan TOTAL
-  const totalBoxW = 82;
+  const totalBoxW = 86;
   const totalBoxX = rightEdge - totalBoxW;
   const totalBoxH = 10.5;
   doc.setFillColor(...TINT);
@@ -601,9 +601,9 @@ export function generateNewGenPkbPdf(data: PkbData): void {
 
   const pageWidth = 210;
   const pageHeight = 297;
-  const marginX = 15;
-  const rightEdge = pageWidth - marginX; // 195mm
-  const contentW = rightEdge - marginX; // 180mm
+  const marginX = 10;
+  const rightEdge = pageWidth - marginX; // 200mm
+  const contentW = rightEdge - marginX; // 190mm
 
   let y = drawNewGenKopHeader(
     doc,
@@ -625,10 +625,10 @@ export function generateNewGenPkbPdf(data: PkbData): void {
 
   const stripCols = [
     { label: 'NO PKB', value: data.noPkb || '-', x: marginX + 4 },
-    { label: 'NO POLISI', value: data.noPolisi || '-', x: marginX + 34 },
-    { label: 'TYPE', value: data.typeModel || '-', x: marginX + 70 },
-    { label: 'TANGGAL', value: data.tanggalPkb || '-', x: marginX + 114 },
-    { label: 'KM', value: data.km || '-', x: marginX + 152 },
+    { label: 'NO POLISI', value: data.noPolisi || '-', x: marginX + 36 },
+    { label: 'TYPE', value: data.typeModel || '-', x: marginX + 74 },
+    { label: 'TANGGAL', value: data.tanggalPkb || '-', x: marginX + 122 },
+    { label: 'KM', value: data.km || '-', x: marginX + 162 },
   ];
 
   stripCols.forEach((col) => {
@@ -683,9 +683,9 @@ export function generateNewGenPkbPdf(data: PkbData): void {
   // =========================================================================
   // 4. KOTAK TOTAL PKB (TANPA BANK & TANPA TANDA TANGAN)
   // =========================================================================
-  if (y + 22 > pageHeight - 15) {
+  if (y + 22 > pageHeight - 12) {
     doc.addPage();
-    y = 15;
+    y = 10;
   }
 
   doc.setDrawColor(...BORDER_STRONG);
@@ -693,7 +693,7 @@ export function generateNewGenPkbPdf(data: PkbData): void {
   doc.line(marginX, y, rightEdge, y);
   y += 5.5;
 
-  const totalBoxW = 76;
+  const totalBoxW = 80;
   const totalBoxX = rightEdge - totalBoxW;
   const totalBoxH = 11;
   doc.setFillColor(...TINT);
