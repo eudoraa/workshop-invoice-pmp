@@ -143,8 +143,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'DASHBOARD'
-                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
-                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
+                  ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`}
             >
               {expanded && activePage === 'DASHBOARD' && (
@@ -176,12 +176,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'INVOICE'
-                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
-                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
+                  ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`}
             >
               {expanded && activePage === 'INVOICE' && (
-                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+                <span className="w-1 h-4 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
               )}
               <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat Invoice</span>}
@@ -200,12 +200,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'PKB'
-                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
-                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
+                  ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`}
             >
               {expanded && activePage === 'PKB' && (
-                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+                <span className="w-1 h-4 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
               )}
               <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat PKB</span>}
@@ -225,12 +225,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'BILLING'
-                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
-                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
+                  ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`}
             >
               {expanded && activePage === 'BILLING' && (
-                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+                <span className="w-1 h-4 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
               )}
               <FileCheck2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat Tagihan</span>}
@@ -263,12 +263,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 isCalculatorOpen
-                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
-                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
+                  ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`}
             >
               {expanded && isCalculatorOpen && (
-                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+                <span className="w-1 h-4 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
               )}
               <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Kalkulator</span>}
@@ -288,13 +288,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 expanded ? 'justify-between gap-2 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'ARCHIVE'
-                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
-                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
+                  ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
                 {expanded && activePage === 'ARCHIVE' && (
-                  <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+                  <span className="w-1 h-4 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
                 )}
                 <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {expanded && <span className="truncate">Arsip</span>}
@@ -412,7 +412,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <aside
         data-testid="app-sidebar"
         data-open={isSidebarOpen ? 'true' : 'false'}
-        className={`hidden lg:flex no-print shrink-0 bg-[#213448] text-white flex-col justify-between border-r border-[#547792]/40 select-none transition-all duration-300 sticky top-0 h-screen ${
+        className={`hidden lg:flex no-print shrink-0 bg-[#0F172A] text-white flex-col justify-between border-r border-slate-800 select-none transition-all duration-300 sticky top-0 h-screen ${
           isSidebarOpen ? 'w-64' : 'w-16'
         }`}
       >
@@ -423,13 +423,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isMobileDrawerOpen && (
         <div className="lg:hidden no-print fixed inset-0 z-40 flex">
           <div
-            className="fixed inset-0 bg-[#213448]/60"
+            className="fixed inset-0 bg-[#0F172A]/60"
             onClick={onCloseMobileDrawer}
             aria-hidden="true"
           />
           <aside
             data-testid="mobile-sidebar-drawer"
-            className="relative z-50 w-72 max-w-[82vw] h-full bg-[#213448] text-white flex flex-col justify-between border-r border-[#547792]/40 shadow-2xl select-none"
+            className="relative z-50 w-72 max-w-[82vw] h-full bg-[#0F172A] text-white flex flex-col justify-between border-r border-slate-800 shadow-2xl select-none"
           >
             {renderSidebarContent(true, true)}
           </aside>

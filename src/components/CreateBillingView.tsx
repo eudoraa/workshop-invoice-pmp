@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { ClientPresetId, SavedInvoiceRecord } from '../types/invoice';
+import { getClientBadgeMeta } from '../utils/clientBadge';
 import {
   calculateBillingGrandTotal,
   DEFAULT_BILLING_RECIPIENT,
@@ -530,12 +531,22 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                           </td>
 
                           <td className="py-3 px-3 align-middle max-w-[190px]">
-                            <div className="font-semibold text-[#213448]">
-                              {record.presetId === 'OLX' ? 'OLXMobbi' : 'GoFleet'}
-                            </div>
-                            <div className="text-[11px] text-[#3E5C73] truncate" title={record.klien}>
-                              {record.klien}
-                            </div>
+                            {(() => {
+                              const badge = getClientBadgeMeta(record.presetId);
+                              return (
+                                <>
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border ${badge.pillClass}`}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} aria-hidden="true" />
+                                    <span>{badge.label}</span>
+                                  </span>
+                                  <div className="text-[11px] text-slate-500 truncate mt-0.5" title={record.klien}>
+                                    {record.klien}
+                                  </div>
+                                </>
+                              );
+                            })()}
                           </td>
 
                           <td className="py-3 px-3 align-middle max-w-[180px]">
@@ -819,7 +830,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                   type="submit"
                   disabled={isSubmittingBilling || !cleanTagihanNum}
                   data-testid="billing-modal-submit-btn"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {isSubmittingBilling ? (
                     <>

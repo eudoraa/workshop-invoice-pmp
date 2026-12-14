@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CloudOff,
   FileEdit,
+  FileSearch,
   FileText,
   FolderOpen,
   Plus,
@@ -17,12 +18,14 @@ import {
   SavedInvoiceRecord,
   SheetsConnectionStatus,
 } from '../types/invoice';
+import { getClientBadgeMeta } from '../utils/clientBadge';
 import {
   ActiveDraftSummary,
   computeDashboardMetrics,
   formatFullIndonesianDate,
   getGreetingForJesica,
   MonthlyRevenueBucket,
+  parseYearMonthFromDateString,
 } from '../utils/dashboardLogic';
 import { formatCurrencyComma } from '../utils/invoiceLogic';
 import { getConfiguredSheetUrl } from '../utils/invoiceStorage';
@@ -35,6 +38,7 @@ interface DashboardViewProps {
   activeDraft: ActiveDraftSummary | null;
   onResumeDraft: (type: 'INVOICE' | 'PKB') => void;
   onOpenInvoice: (record: SavedInvoiceRecord) => void;
+  onOpenSpoModal: () => void;
   onNavigateToBilling: () => void;
   onNavigateToCreateInvoice: () => void;
   onNavigateToArchiveSettings: () => void;
@@ -266,51 +270,107 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   activeDraft,
   onResumeDraft,
   onOpenInvoice,
+  onOpenSpoModal,
   onNavigateToBilling,
   onNavigateToCreateInvoice,
   onNavigateToArchiveSettings,
 }) => {
+  const [periodFilter, setPeriodFilter] = useState<'ALL' | 'THIS_MONTH'>('ALL');
   const now = useMemo(() => new Date(), []);
   const greetingText = useMemo(() => getGreetingForJesica(now), [now]);
   const todayFormatted = useMemo(() => formatFullIndonesianDate(now), [now]);
   const metrics = useMemo(() => computeDashboardMetrics(records, now), [records, now]);
+
+  const periodRecords = useMemo(() => {
+    if (periodFilter === 'ALL') return records;
+    const targetYear = now.getFullYear();
+    const targetMonth = now.getMonth();
+    return records.filter((rec) => {
+      const parsed =
+        parseYearMonthFromDateString(rec.tanggalInvoice) ??
+        parseYearMonthFromDateString(rec.savedAt);
+      return parsed !== null && parsed.year === targetYear && parsed.month === targetMonth;
+    });
+  }, [records, periodFilter, now]);
+
+  const periodMetrics = useMemo(
+    () => computeDashboardMetrics(periodRecords, now),
+    [periodRecords, now]
+  );
 
   const activeConfig = getConfiguredSheetUrl();
   const isConfigured = activeConfig.source !== 'none';
 
   return (
     <div className="space-y-5 max-w-[1400px] mx-auto" data-testid="dashboard-view">
-      {/* Header sapaan admin dan tanggal */}
-      <section className="pmp-card rounded-2xl px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1
-            className="text-xl sm:text-2xl font-bold text-[#1B2B3C] tracking-tight"
-            data-testid="dashboard-greeting"
-          >
-            {greetingText}
-          </h1>
-          <p className="text-xs text-[#3E5C73] mt-1 leading-relaxed">
-            Ringkasan operasional bengkel, progres penagihan, dan arsip CV. Perkasa Mandiri Putra
-          </p>
+      {/* Header sapaan admin, tanggal, dan quick actions */}
+      <section className="pmp-card rounded-2xl px-6 py-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1
+              className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight"
+              data-testid="dashboard-greeting"
+            >
+              {greetingText}
+            </h1>
+            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+              Ringkasan operasional bengkel, progres penagihan, dan arsip CV. Perkasa Mandiri Putra
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-center">
+            {isLoading && (
+              <span
+                role="status"
+                data-testid="dashboard-syncing-badge"
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded-lg px-3 py-2"
+              >
+                Menyinkronkan data...
+              </span>
+            )}
+            <div
+              className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2"
+              data-testid="dashboard-date"
+            >
+              <Calendar className="w-4 h-4 text-[#1E3A5F] shrink-0" aria-hidden="true" />
+              <span>{todayFormatted}</span>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-center">
-          {isLoading && (
-            <span
-              role="status"
-              data-testid="dashboard-syncing-badge"
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3E5C73] bg-[#EAE0CF]/70 border border-[#547792]/30 rounded-lg px-3 py-2"
-            >
-              Menyinkronkan data...
-            </span>
-          )}
-          <div
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[#1B2B3C] bg-[#F8FAFC] border border-[#547792]/30 rounded-xl px-3.5 py-2"
-            data-testid="dashboard-date"
+        {/* Quick Actions Bar */}
+        <div className="pt-3.5 border-t border-slate-200 flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onOpenSpoModal}
+            data-testid="dashboard-quick-spo-btn"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#1E3A5F] hover:bg-[#162C49] rounded-lg shadow-xs transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Calendar className="w-4 h-4 text-[#486B85] shrink-0" aria-hidden="true" />
-            <span>{todayFormatted}</span>
-          </div>
+            <FileSearch className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>+ Upload SPO</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onNavigateToCreateInvoice}
+            data-testid="dashboard-quick-invoice-btn"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#1E3A5F]" aria-hidden="true" />
+            <span>+ Invoice Baru</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onNavigateToBilling}
+            data-testid="dashboard-quick-billing-btn"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <span>Buat Tagihan</span>
+            <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-mono text-[10px] font-bold tabular-nums">
+              {metrics.unbilledCount}
+            </span>
+          </button>
         </div>
       </section>
 
@@ -384,100 +444,149 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* Ringkasan KPI operasional */}
-      <section
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
-        aria-label="Ringkasan KPI Operasional"
-      >
-        <div
-          className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
-          data-testid="kpi-omzet"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[#3E5C73]">
-              Omzet
-            </span>
-            <span className="w-8 h-8 rounded-lg bg-[#F8FAFC] border border-[#547792]/20 flex items-center justify-center shrink-0">
-              <Wallet className="w-4 h-4 text-[#3E5C73]" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <div className="text-xl font-bold font-mono tabular-nums text-[#1B2B3C]">
-              Rp {formatCurrencyComma(metrics.totalOmzet)}
-            </div>
-            <p className="text-[11px] text-[#526A7E] mt-1">
-              Total nilai seluruh invoice tersimpan
-            </p>
+      {/* Filter Periode + Ringkasan KPI operasional */}
+      <section aria-label="Ringkasan KPI Operasional" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+            Ringkasan Kinerja ({periodFilter === 'THIS_MONTH' ? 'Bulan Ini' : 'Semua Waktu'})
+          </h2>
+          <div
+            className="inline-flex items-center p-1 rounded-xl bg-white border border-slate-200 shadow-2xs"
+            role="group"
+            aria-label="Filter Periode KPI"
+          >
+            <button
+              type="button"
+              onClick={() => setPeriodFilter('ALL')}
+              aria-pressed={periodFilter === 'ALL'}
+              data-testid="dashboard-period-all"
+              className={`px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                periodFilter === 'ALL'
+                  ? 'bg-[#1E3A5F] text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Semua Waktu
+            </button>
+            <button
+              type="button"
+              onClick={() => setPeriodFilter('THIS_MONTH')}
+              aria-pressed={periodFilter === 'THIS_MONTH'}
+              data-testid="dashboard-period-month"
+              className={`px-3 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                periodFilter === 'THIS_MONTH'
+                  ? 'bg-[#1E3A5F] text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Bulan Ini
+            </button>
           </div>
         </div>
 
-        {/* Prioritas utama admin: invoice yang belum direkap tagihan */}
-        <div
-          className="bg-amber-50/75 rounded-2xl border border-amber-400/90 p-5 flex flex-col justify-between shadow-xs transition-shadow duration-200 hover:shadow-md"
-          data-testid="kpi-unbilled"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide text-[#1B2B3C] inline-flex items-center gap-2">
-              <span>Belum Ditagih</span>
-              <span className="px-2 py-0.5 rounded-md bg-amber-200/90 text-amber-950 text-[10px] font-bold tracking-normal normal-case">
-                Perlu Rekapan
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div
+            className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
+            data-testid="kpi-omzet"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Omzet
               </span>
-            </span>
-            <span className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0">
-              <AlertCircle className="w-4 h-4 text-amber-800" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <div className="text-xl font-bold font-mono tabular-nums text-[#1B2B3C]">
-              Rp {formatCurrencyComma(metrics.unbilledTotal)}
+              <span className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+                <Wallet className="w-4 h-4 text-[#1E3A5F]" aria-hidden="true" />
+              </span>
             </div>
-            <p className="text-[11px] text-amber-900 font-semibold mt-1 font-mono tabular-nums">
-              {metrics.unbilledCount} invoice belum direkap
-            </p>
+            <div className="mt-3">
+              <div className="text-xl font-bold font-mono tabular-nums text-slate-900">
+                Rp {formatCurrencyComma(periodMetrics.totalOmzet)}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                {periodFilter === 'THIS_MONTH'
+                  ? 'Total invoice bulan berjalan'
+                  : 'Total nilai seluruh invoice tersimpan'}
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div
-          className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
-          data-testid="kpi-billed"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[#3E5C73]">
-              Sudah Ditagih
-            </span>
-            <span className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <div className="text-xl font-bold font-mono tabular-nums text-[#1B2B3C]">
-              Rp {formatCurrencyComma(metrics.billedTotal)}
+          {/* Prioritas utama admin: invoice yang belum direkap tagihan (dapat diklik langsung ke Buat Tagihan) */}
+          <button
+            type="button"
+            onClick={onNavigateToBilling}
+            data-testid="kpi-unbilled"
+            className="text-left bg-amber-50/80 hover:bg-amber-50 rounded-2xl border border-amber-400/90 hover:border-amber-500 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2 w-full">
+              <span className="text-xs font-bold uppercase tracking-wide text-slate-900 inline-flex items-center gap-2">
+                <span>Belum Ditagih</span>
+                <span className="px-2 py-0.5 rounded-md bg-amber-200/90 text-amber-950 text-[10px] font-bold tracking-normal normal-case">
+                  Perlu Rekapan
+                </span>
+              </span>
+              <span className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-4 h-4 text-amber-800" aria-hidden="true" />
+              </span>
             </div>
-            <p className="text-[11px] text-emerald-800 font-medium mt-1 font-mono tabular-nums">
-              {metrics.billedCount} invoice sudah direkap
-            </p>
-          </div>
-        </div>
+            <div className="mt-3 w-full">
+              <div className="text-xl font-bold font-mono tabular-nums text-slate-900">
+                Rp {formatCurrencyComma(periodMetrics.unbilledTotal)}
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-amber-900 font-semibold font-mono tabular-nums">
+                  {periodMetrics.unbilledCount} invoice belum direkap
+                </span>
+                <span className="inline-flex items-center gap-0.5 font-semibold text-amber-950">
+                  <span>Buat Rekapan</span>
+                  <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                </span>
+              </div>
+            </div>
+          </button>
 
-        <div
-          className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
-          data-testid="kpi-units"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[#3E5C73]">
-              Unit
-            </span>
-            <span className="w-8 h-8 rounded-lg bg-[#F8FAFC] border border-[#547792]/20 flex items-center justify-center shrink-0">
-              <Car className="w-4 h-4 text-[#3E5C73]" aria-hidden="true" />
-            </span>
-          </div>
-          <div className="mt-3">
-            <div className="text-xl font-bold font-mono tabular-nums text-[#1B2B3C]">
-              {metrics.unitCount} Unit
+          <div
+            className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
+            data-testid="kpi-billed"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Sudah Ditagih
+              </span>
+              <span className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+              </span>
             </div>
-            <p className="text-[11px] text-[#526A7E] mt-1">
-              Total kendaraan / transaksi tercatat
-            </p>
+            <div className="mt-3">
+              <div className="text-xl font-bold font-mono tabular-nums text-slate-900">
+                Rp {formatCurrencyComma(periodMetrics.billedTotal)}
+              </div>
+              <p className="text-[11px] text-emerald-800 font-medium mt-1 font-mono tabular-nums">
+                {periodMetrics.billedCount} invoice sudah direkap
+              </p>
+            </div>
+          </div>
+
+          <div
+            className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
+            data-testid="kpi-units"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Unit
+              </span>
+              <span className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+                <Car className="w-4 h-4 text-[#1E3A5F]" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="mt-3">
+              <div className="text-xl font-bold font-mono tabular-nums text-slate-900">
+                {periodMetrics.unitCount} Unit
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                {periodFilter === 'THIS_MONTH'
+                  ? 'Total kendaraan bulan berjalan'
+                  : 'Total kendaraan / transaksi tercatat'}
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -506,62 +615,68 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
           </div>
 
-          <div className="mt-4 divide-y divide-[#94B4C1]/30 flex-1 flex flex-col justify-center">
-            {[metrics.clientSummaries.gofleet, metrics.clientSummaries.olx].map(
-              (client, idx) => (
-                <div
-                  key={client.presetId}
-                  data-testid={`dashboard-client-${client.presetId.toLowerCase()}`}
-                  className={idx === 0 ? 'pb-4' : 'pt-4'}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#213448]">
-                        {client.shortName}
+          <div className="mt-4 divide-y divide-slate-200 flex-1 flex flex-col justify-center">
+            {[periodMetrics.clientSummaries.gofleet, periodMetrics.clientSummaries.olx].map(
+              (client, idx) => {
+                const badge = getClientBadgeMeta(client.presetId);
+                return (
+                  <div
+                    key={client.presetId}
+                    data-testid={`dashboard-client-${client.presetId.toLowerCase()}`}
+                    className={idx === 0 ? 'pb-4' : 'pt-4'}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border ${badge.pillClass}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} aria-hidden="true" />
+                          <span>{client.shortName}</span>
+                        </span>
+                        <div className="text-[11px] text-slate-500 truncate mt-1">
+                          {client.companyName}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[#3E5C73] truncate">
-                        {client.companyName}
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-bold font-mono tabular-nums text-slate-900">
+                          Rp {formatCurrencyComma(client.totalOmzet)}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+                          {client.unitCount} unit
+                        </div>
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-bold font-mono tabular-nums text-[#213448]">
-                        Rp {formatCurrencyComma(client.totalOmzet)}
-                      </div>
-                      <div className="text-[11px] text-[#3E5C73] font-mono tabular-nums">
-                        {client.unitCount} unit
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="mt-3">
-                    <div className="flex items-center justify-between text-[11px] mb-1.5">
-                      <span className="text-[#3E5C73]">
-                        Progres Ditagih:{' '}
-                        <strong className="font-mono text-[#213448]">
-                          {client.billedPercent}%
-                        </strong>
-                      </span>
-                      <span
-                        className={`font-mono tabular-nums font-semibold ${
-                          client.unbilledCount > 0 ? 'text-amber-800' : 'text-emerald-800'
-                        }`}
-                      >
-                        {client.unbilledCount > 0
-                          ? `${client.unbilledCount} belum ditagih`
-                          : 'Semua sudah ditagih'}
-                      </span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-[#F7F5F0] overflow-hidden border border-[#547792]/30">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          client.presetId === 'GOFLEET' ? 'bg-[#213448]' : 'bg-[#547792]'
-                        }`}
-                        style={{ width: `${client.billedPercent}%` }}
-                      />
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-[11px] mb-1.5">
+                        <span className="text-slate-600">
+                          Progres Ditagih:{' '}
+                          <strong className="font-mono text-slate-900">
+                            {client.billedPercent}%
+                          </strong>
+                        </span>
+                        <span
+                          className={`font-mono tabular-nums font-semibold ${
+                            client.unbilledCount > 0 ? 'text-amber-800' : 'text-emerald-700'
+                          }`}
+                        >
+                          {client.unbilledCount > 0
+                            ? `${client.unbilledCount} belum ditagih`
+                            : 'Semua sudah ditagih'}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden border border-slate-200">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            client.presetId === 'GOFLEET' ? 'bg-sky-600' : 'bg-orange-500'
+                          }`}
+                          style={{ width: `${client.billedPercent}%` }}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-              )
+                );
+              }
             )}
           </div>
 
@@ -637,12 +752,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </div>
                       </td>
                       <td className="py-2.5 px-3 align-middle max-w-[180px]">
-                        <div className="font-semibold text-[#213448]">
-                          {rec.presetId === 'OLX' ? 'OLXMobbi' : 'GoFleet'}
-                        </div>
-                        <div className="text-[11px] text-[#3E5C73] truncate" title={rec.klien}>
-                          {rec.klien}
-                        </div>
+                        {(() => {
+                          const badge = getClientBadgeMeta(rec.presetId);
+                          return (
+                            <>
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${badge.pillClass}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} aria-hidden="true" />
+                                <span>{badge.label}</span>
+                              </span>
+                              <div className="text-[11px] text-slate-500 truncate mt-0.5" title={rec.klien}>
+                                {rec.klien}
+                              </div>
+                            </>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-3 align-middle font-mono font-semibold text-[#213448] whitespace-nowrap">
                         {rec.noPolisi}
@@ -710,8 +835,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div className="font-mono font-bold text-[#213448] truncate">
                         {rec.noInvoice}
                       </div>
-                      <div className="text-[11px] text-[#3E5C73] flex items-center gap-1.5 mt-0.5">
-                        <span>{rec.presetId === 'OLX' ? 'OLXMobbi' : 'GoFleet'}</span>
+                      <div className="text-[11px] text-slate-600 flex items-center gap-1.5 mt-0.5">
+                        {(() => {
+                          const badge = getClientBadgeMeta(rec.presetId);
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold border ${badge.pillClass}`}
+                            >
+                              {badge.label}
+                            </span>
+                          );
+                        })()}
                         <span aria-hidden="true">·</span>
                         <span className="font-mono">{rec.noPolisi}</span>
                       </div>

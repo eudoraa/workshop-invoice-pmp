@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Calendar,
   Car,
+  FileSearch,
   Info,
   RefreshCw,
   Trash2,
@@ -22,6 +23,7 @@ interface PkbFormPanelProps {
   linkedNoInv: string;
   activeInvoicePreset: ClientPresetId;
   onChange: React.Dispatch<React.SetStateAction<PkbData>>;
+  onOpenSpoModal?: () => void;
 }
 
 export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
@@ -29,6 +31,7 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
   linkedNoInv,
   activeInvoicePreset,
   onChange,
+  onOpenSpoModal,
 }) => {
   const totals = calculatePkbTotals(data);
 
@@ -105,13 +108,41 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* Quick Inline SPO Upload Strip */}
+      {onOpenSpoModal && (
+        <div className="rounded-2xl p-3.5 bg-[#1E3A5F] border border-[#1E3A5F] shadow-xs text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              <FileSearch className="w-4 h-4 text-white" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold leading-snug">
+                Isi Otomatis dari File SPO (PDF / Gambar)
+              </div>
+              <p className="text-[11px] text-slate-200 mt-0.5">
+                Khusus SPO GoFleet untuk pengisian PKB otomatis
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenSpoModal}
+            data-testid="pkb-open-spo-btn"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FileSearch className="w-3.5 h-3.5 text-[#1E3A5F]" aria-hidden="true" />
+            <span>Ekstrak SPO</span>
+          </button>
+        </div>
+      )}
+
       {/* Info Banner if user previously had OLXMobbi selected in Invoice */}
       {activeInvoicePreset === 'OLX' && (
         <div
           data-testid="pkb-gofleet-info-badge"
-          className="p-3.5 rounded-xl bg-[#EAE0CF]/45 border border-[#94B4C1]/60 flex items-start gap-2.5 text-xs text-[#213448]"
+          className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex items-start gap-2.5 text-xs text-slate-800"
         >
-          <Info className="w-4 h-4 text-[#547792] shrink-0 mt-0.5" />
+          <Info className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <span className="font-bold">Dokumen Khusus GoFleet:</span> Pembuatan PKB
             (Perintah Kerja Bengkel) dikhususkan untuk unit klien{' '}
@@ -507,20 +538,45 @@ export const PkbFormPanel: React.FC<PkbFormPanelProps> = ({
           </div>
         )}
 
-        <div className="mt-3 pt-3 border-t border-[#EAE0CF] flex items-center justify-between text-xs">
-          <span className="font-semibold text-[#547792]">Sub. Total Part</span>
-          <span className="font-bold text-[#213448] tabular-nums">
+        <div className="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
+          <span className="font-semibold text-slate-600">Sub. Total Part</span>
+          <span className="font-bold text-slate-900 tabular-nums">
             Rp {formatCurrencyComma(totals.subTotalPart)}
           </span>
         </div>
+      </section>
 
-        <div className="mt-3 pt-3 border-t border-[#94B4C1]/40 flex items-center justify-between">
-          <span className="text-xs font-bold text-[#213448] uppercase">Total PKB</span>
-          <span className="text-base font-bold text-[#547792] tabular-nums">
+      {/* Sticky Live Totals Bar */}
+      <div
+        data-testid="pkb-sticky-summary"
+        className="sticky bottom-3 z-20 pmp-card rounded-2xl px-4 py-3 border border-slate-300 shadow-lg flex flex-wrap items-center justify-between gap-3 bg-white/95"
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+          <span>
+            Jasa:{' '}
+            <strong className="font-mono text-slate-900 tabular-nums">
+              Rp {formatCurrencyComma(totals.subTotalJasa)}
+            </strong>
+          </span>
+          <span>
+            Part:{' '}
+            <strong className="font-mono text-slate-900 tabular-nums">
+              Rp {formatCurrencyComma(totals.subTotalPart)}
+            </strong>
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Total PKB
+          </span>
+          <span
+            data-testid="pkb-sticky-grand-total"
+            className="text-sm sm:text-base font-bold font-mono text-emerald-700 tabular-nums"
+          >
             Rp {formatCurrencyComma(totals.grandTotal)}
           </span>
         </div>
-      </section>
+      </div>
     </div>
   );
 };

@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { ClientPresetId, SavedInvoiceRecord } from '../types/invoice';
+import { getClientBadgeMeta } from '../utils/clientBadge';
 import { BillingRecapGroup, groupBilledRecaps } from '../utils/dashboardLogic';
 import { formatCurrencyComma } from '../utils/invoiceLogic';
 import {
@@ -558,14 +559,26 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                         </td>
 
                         <td className="py-3.5 px-3 align-middle whitespace-nowrap">
-                          <div className="font-semibold text-[#213448]">{recap.clientLabel}</div>
-                          <div className="text-[11px] text-[#3E5C73]">
-                            {recap.clientGroup === 'GOFLEET'
-                              ? 'PT. Solusi Mobilitas Bangsa'
-                              : recap.clientGroup === 'OLX'
-                              ? 'PT. Serasi Mitra Mobil'
-                              : 'Gabungan Klien'}
-                          </div>
+                          {(() => {
+                            const badge = getClientBadgeMeta(recap.clientGroup);
+                            return (
+                              <>
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold border ${badge.pillClass}`}
+                                >
+                                  <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} aria-hidden="true" />
+                                  <span>{recap.clientLabel}</span>
+                                </span>
+                                <div className="text-[11px] text-slate-500 mt-1">
+                                  {recap.clientGroup === 'GOFLEET'
+                                    ? 'PT. Solusi Mobilitas Bangsa'
+                                    : recap.clientGroup === 'OLX'
+                                    ? 'PT. Serasi Mitra Mobil'
+                                    : 'Gabungan Klien'}
+                                </div>
+                              </>
+                            );
+                          })()}
                         </td>
 
                         <td className="py-3.5 px-3 align-middle text-center font-mono font-bold tabular-nums text-[#213448] whitespace-nowrap">
@@ -720,13 +733,23 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                           {record.tanggalInvoice}
                         </td>
 
-                        <td className="py-3 px-2 align-middle max-w-[110px]">
-                          <div className="font-semibold text-[#213448] text-[11px]">
-                            {record.presetId === 'OLX' ? 'OLXMobbi' : 'GoFleet'}
-                          </div>
-                          <div className="text-[11px] text-[#3E5C73] truncate" title={record.klien}>
-                            {record.klien}
-                          </div>
+                        <td className="py-3 px-2 align-middle max-w-[125px]">
+                          {(() => {
+                            const badge = getClientBadgeMeta(record.presetId);
+                            return (
+                              <>
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.pillClass}`}
+                                >
+                                  <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} aria-hidden="true" />
+                                  <span>{badge.label}</span>
+                                </span>
+                                <div className="text-[11px] text-slate-500 truncate mt-0.5" title={record.klien}>
+                                  {record.klien}
+                                </div>
+                              </>
+                            );
+                          })()}
                         </td>
 
                         <td className="py-3 px-2 align-middle max-w-[110px]">

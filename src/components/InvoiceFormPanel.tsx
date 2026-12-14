@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Building2,
   Calendar,
   Car,
+  ChevronDown,
+  ChevronUp,
+  FileSearch,
   FileText,
   RefreshCw,
   Settings2,
@@ -26,6 +29,7 @@ interface InvoiceFormPanelProps {
   onChange: React.Dispatch<React.SetStateAction<InvoiceData>>;
   editingInvoiceNo?: string | null;
   onExitEditMode?: () => void;
+  onOpenSpoModal?: () => void;
 }
 
 const COMPACT_PRESET_LABELS: Record<ClientPresetId, string> = {
@@ -38,7 +42,9 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
   onChange,
   editingInvoiceNo,
   onExitEditMode,
+  onOpenSpoModal,
 }) => {
+  const [isTaxSignatoryOpen, setIsTaxSignatoryOpen] = useState<boolean>(false);
   const totals = calculateInvoiceTotals(data);
 
   const handlePresetSelect = (presetId: ClientPresetId) => {
@@ -137,7 +143,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
       {editingInvoiceNo && (
         <div
           data-testid="invoice-edit-mode-banner"
-          className="px-4 py-2.5 rounded-xl bg-[#EAE0CF]/65 border border-[#547792]/40 flex items-center justify-between gap-3 text-xs text-[#213448]"
+          className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3 text-xs text-slate-900"
         >
           <span>
             Mode Edit Arsip ·{' '}
@@ -148,7 +154,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
               type="button"
               onClick={onExitEditMode}
               data-testid="exit-edit-mode-btn"
-              className="text-[11px] font-semibold text-[#3E5C73] hover:text-[#213448] underline whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-[11px] font-semibold text-amber-900 hover:text-slate-900 underline whitespace-nowrap shrink-0 cursor-pointer"
             >
               Simpan sebagai Baru
             </button>
@@ -156,11 +162,39 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
         </div>
       )}
 
+      {/* Quick Inline SPO Upload Strip */}
+      {onOpenSpoModal && (
+        <div className="rounded-2xl p-3.5 bg-[#1E3A5F] border border-[#1E3A5F] shadow-xs text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              <FileSearch className="w-4 h-4 text-white" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold leading-snug">
+                Isi Otomatis dari File SPO (PDF / Gambar)
+              </div>
+              <p className="text-[11px] text-slate-200 mt-0.5">
+                Mendukung format GoFleet &amp; OLXMobbi secara instan
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenSpoModal}
+            data-testid="form-open-spo-btn"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FileSearch className="w-3.5 h-3.5 text-[#1E3A5F]" aria-hidden="true" />
+            <span>Ekstrak SPO</span>
+          </button>
+        </div>
+      )}
+
       {/* SECTION 1 (TOP): Informasi Klien (Kepada Yth) */}
       <section className="pmp-card rounded-2xl p-5">
-        <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-[#EAE0CF]">
-          <Building2 className="w-4 h-4 text-[#547792] shrink-0" />
-          <h2 className="text-sm font-bold text-[#213448]">
+        <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-slate-200">
+          <Building2 className="w-4 h-4 text-[#1E3A5F] shrink-0" aria-hidden="true" />
+          <h2 className="text-sm font-bold text-slate-900">
             Informasi Klien (Kepada Yth)
           </h2>
         </div>
@@ -168,6 +202,11 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {(['GOFLEET', 'OLX'] as ClientPresetId[]).map((presetKey) => {
             const isSelected = data.presetId === presetKey;
+            const activeClass =
+              presetKey === 'GOFLEET'
+                ? 'bg-sky-50 border-2 border-sky-600 text-sky-950 font-semibold'
+                : 'bg-orange-50 border-2 border-orange-500 text-orange-950 font-semibold';
+            const dotClass = presetKey === 'GOFLEET' ? 'bg-sky-600' : 'bg-orange-500';
             return (
               <button
                 key={presetKey}
@@ -175,13 +214,19 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
                 aria-pressed={isSelected}
                 onClick={() => handlePresetSelect(presetKey)}
                 data-testid={`preset-card-${presetKey}`}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs leading-snug transition-all cursor-pointer ${
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs leading-snug transition-all flex items-start gap-2 cursor-pointer ${
                   isSelected
-                    ? 'bg-[#547792]/10 border-2 border-[#547792] text-[#213448] font-semibold'
-                    : 'bg-white border border-[#94B4C1]/50 text-[#475569] hover:border-[#547792] font-medium'
+                    ? activeClass
+                    : 'bg-white border border-slate-300 text-slate-600 hover:border-slate-400 font-medium'
                 }`}
               >
-                {COMPACT_PRESET_LABELS[presetKey]}
+                <span
+                  className={`w-2 h-2 rounded-full mt-1 shrink-0 ${
+                    isSelected ? dotClass : 'bg-slate-300'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{COMPACT_PRESET_LABELS[presetKey]}</span>
               </button>
             );
           })}
@@ -699,136 +744,180 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
         </div>
       </section>
 
-      {/* SECTION: Pengaturan Pajak & Penandatangan */}
-      <section className="pmp-card rounded-2xl p-5">
-        <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-[#EAE0CF]">
-          <Settings2 className="w-4 h-4 text-[#547792] shrink-0" />
-          <h2 className="text-sm font-bold text-[#213448]">
-            Pengaturan Pajak & Penandatangan
-          </h2>
-        </div>
+      {/* SECTION: Pengaturan Pajak & Penandatangan (Collapsible) */}
+      <section className="pmp-card rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsTaxSignatoryOpen((prev) => !prev)}
+          aria-expanded={isTaxSignatoryOpen}
+          data-testid="toggle-tax-signatory-btn"
+          className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Settings2 className="w-4 h-4 text-[#1E3A5F] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-slate-900">
+                Pengaturan Pajak &amp; Penandatangan
+              </h2>
+              <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                PPN: {data.enablePpn ? `${data.ppnRate}%` : 'Off'} · PPh:{' '}
+                {data.enablePph ? `${data.pphRate}%` : 'Off'} · TTD:{' '}
+                {data.namaPenandatangan || '-'}
+              </p>
+            </div>
+          </div>
+          {isTaxSignatoryOpen ? (
+            <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+          )}
+        </button>
 
-        <div className="space-y-4">
-          {/* Opsi Toggle Pajak (PPN & PPh 23) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* PPN Toggle */}
-            <div className="p-3 rounded-lg bg-[#F7F5F0] border border-[#94B4C1]/40 flex items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#213448] cursor-pointer">
+        {isTaxSignatoryOpen && (
+          <div className="px-5 pb-5 pt-2 border-t border-slate-200 space-y-4">
+            {/* Opsi Toggle Pajak (PPN & PPh 23) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* PPN Toggle */}
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={data.enablePpn}
+                    onChange={(e) =>
+                      onChange((prev) => ({ ...prev, enablePpn: e.target.checked }))
+                    }
+                    className="w-4 h-4 rounded border-slate-300 accent-[#1E3A5F] focus:ring-[#1E3A5F]/40"
+                  />
+                  <span>Aktifkan PPN (%)</span>
+                </label>
                 <input
-                  type="checkbox"
-                  checked={data.enablePpn}
+                  type="number"
+                  min={0}
+                  max={100}
+                  aria-label="Persentase PPN"
+                  value={data.ppnRate}
+                  disabled={!data.enablePpn}
                   onChange={(e) =>
-                    onChange((prev) => ({ ...prev, enablePpn: e.target.checked }))
+                    onChange((prev) => ({
+                      ...prev,
+                      ppnRate: Number(e.target.value) || 0,
+                    }))
                   }
-                  className="w-4 h-4 rounded border-[#94B4C1] accent-[#547792] text-[#547792] focus:ring-[#94B4C1]/40"
+                  className="w-16 px-2 py-1 text-xs text-right text-slate-900 bg-white border border-slate-300 rounded-md tabular-nums focus:border-[#1E3A5F] focus:ring-2 focus:ring-[#1E3A5F]/30 disabled:bg-slate-100 disabled:text-slate-400"
                 />
-                <span>Aktifkan PPN (%)</span>
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                aria-label="Persentase PPN"
-                value={data.ppnRate}
-                disabled={!data.enablePpn}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    ppnRate: Number(e.target.value) || 0,
-                  }))
-                }
-                className="w-16 px-2 py-1 text-xs text-right text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 disabled:bg-[#EAE0CF]/40 disabled:text-[#94B4C1]"
-              />
-            </div>
+              </div>
 
-            {/* PPh 23 Toggle */}
-            <div className="p-3 rounded-lg bg-[#F7F5F0] border border-[#94B4C1]/40 flex items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#213448] cursor-pointer">
+              {/* PPh 23 Toggle */}
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={data.enablePph}
+                    onChange={(e) =>
+                      onChange((prev) => ({ ...prev, enablePph: e.target.checked }))
+                    }
+                    className="w-4 h-4 rounded border-slate-300 accent-[#1E3A5F] focus:ring-[#1E3A5F]/40"
+                  />
+                  <span>Aktifkan PPh 23 (%)</span>
+                </label>
                 <input
-                  type="checkbox"
-                  checked={data.enablePph}
+                  type="number"
+                  min={0}
+                  max={100}
+                  aria-label="Persentase PPh 23"
+                  value={data.pphRate}
+                  disabled={!data.enablePph}
                   onChange={(e) =>
-                    onChange((prev) => ({ ...prev, enablePph: e.target.checked }))
+                    onChange((prev) => ({
+                      ...prev,
+                      pphRate: Number(e.target.value) || 0,
+                    }))
                   }
-                  className="w-4 h-4 rounded border-[#94B4C1] accent-[#547792] text-[#547792] focus:ring-[#94B4C1]/40"
+                  className="w-16 px-2 py-1 text-xs text-right text-slate-900 bg-white border border-slate-300 rounded-md tabular-nums focus:border-[#1E3A5F] focus:ring-2 focus:ring-[#1E3A5F]/30 disabled:bg-slate-100 disabled:text-slate-400"
                 />
-                <span>Aktifkan PPh 23 (%)</span>
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                aria-label="Persentase PPh 23"
-                value={data.pphRate}
-                disabled={!data.enablePph}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    pphRate: Number(e.target.value) || 0,
-                  }))
-                }
-                className="w-16 px-2 py-1 text-xs text-right text-[#213448] bg-white border border-[#547792]/45 rounded-md tabular-nums focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 disabled:bg-[#EAE0CF]/40 disabled:text-[#94B4C1]"
-              />
-            </div>
-          </div>
-
-          {/* Penandatangan */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div>
-              <label
-                htmlFor="input-penandatangan"
-                className="block text-xs font-semibold text-[#213448] mb-1"
-              >
-                Nama Penandatangan
-              </label>
-              <input
-                id="input-penandatangan"
-                type="text"
-                value={data.namaPenandatangan}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    namaPenandatangan: e.target.value,
-                  }))
-                }
-                className={inputClass}
-              />
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="input-jabatan"
-                className="block text-xs font-semibold text-[#213448] mb-1"
-              >
-                Jabatan Penandatangan
-              </label>
-              <input
-                id="input-jabatan"
-                type="text"
-                value={data.jabatanPenandatangan}
-                onChange={(e) =>
-                  onChange((prev) => ({
-                    ...prev,
-                    jabatanPenandatangan: e.target.value,
-                  }))
-                }
-                placeholder="Kosongkan jika tanpa jabatan"
-                className={inputClass}
-              />
+            {/* Penandatangan */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              <div>
+                <label
+                  htmlFor="input-penandatangan"
+                  className="block text-xs font-semibold text-slate-800 mb-1"
+                >
+                  Nama Penandatangan
+                </label>
+                <input
+                  id="input-penandatangan"
+                  type="text"
+                  value={data.namaPenandatangan}
+                  onChange={(e) =>
+                    onChange((prev) => ({
+                      ...prev,
+                      namaPenandatangan: e.target.value,
+                    }))
+                  }
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="input-jabatan"
+                  className="block text-xs font-semibold text-slate-800 mb-1"
+                >
+                  Jabatan Penandatangan
+                </label>
+                <input
+                  id="input-jabatan"
+                  type="text"
+                  value={data.jabatanPenandatangan}
+                  onChange={(e) =>
+                    onChange((prev) => ({
+                      ...prev,
+                      jabatanPenandatangan: e.target.value,
+                    }))
+                  }
+                  placeholder="Kosongkan jika tanpa jabatan"
+                  className={inputClass}
+                />
+              </div>
             </div>
           </div>
-
-          {/* Ringkasan Total */}
-          <div className="pt-3 border-t border-[#94B4C1]/40 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#213448] uppercase">
-              Total Invoice
-            </span>
-            <span className="text-base font-bold text-[#547792] tabular-nums">
-              Rp {formatCurrencyComma(totals.grandTotal)}
-            </span>
-          </div>
-        </div>
+        )}
       </section>
+
+      {/* Sticky Live Totals Bar */}
+      <div
+        data-testid="invoice-sticky-summary"
+        className="sticky bottom-3 z-20 pmp-card rounded-2xl px-4 py-3 border border-slate-300 shadow-lg flex flex-wrap items-center justify-between gap-3 bg-white/95"
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+          <span>
+            Jasa:{' '}
+            <strong className="font-mono text-slate-900 tabular-nums">
+              Rp {formatCurrencyComma(totals.subTotalJasa)}
+            </strong>
+          </span>
+          <span>
+            Part:{' '}
+            <strong className="font-mono text-slate-900 tabular-nums">
+              Rp {formatCurrencyComma(totals.subTotalSparepart)}
+            </strong>
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Total Invoice
+          </span>
+          <span
+            data-testid="invoice-sticky-grand-total"
+            className="text-sm sm:text-base font-bold font-mono text-emerald-700 tabular-nums"
+          >
+            Rp {formatCurrencyComma(totals.grandTotal)}
+          </span>
+        </div>
+      </div>
     </div>
   );
 };

@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   CloudUpload,
   Download,
-  FileSearch,
   FileText,
   LayoutTemplate,
   Loader2,
@@ -19,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { DashboardView } from './components/DashboardView';
+import { ScaledA4Preview } from './components/ScaledA4Preview';
 import { Sidebar } from './components/Sidebar';
 
 const CreateBillingView = lazy(() =>
@@ -190,7 +190,17 @@ export default function App() {
   const [isSheetsSettingsModalOpen, setIsSheetsSettingsModalOpen] = useState<boolean>(false);
   const [archiveViewMode, setArchiveViewMode] = useState<'INVOICES' | 'RECAPS'>('INVOICES');
   const [editingInvoice, setEditingInvoice] = useState<SavedInvoiceRecord | null>(null);
+  const [previewScalePercent, setPreviewScalePercent] = useState<number>(100);
   const [toastMessage, setToastMessage] = useState<string>('');
+
+  const handleSelectPage = useCallback((page: ActivePage) => {
+    setActivePage(page);
+    if (page === 'INVOICE' || page === 'PKB') {
+      setIsSidebarOpen(false);
+    } else {
+      setIsSidebarOpen(true);
+    }
+  }, []);
 
   // Auto-save templateStyle to localStorage
   useEffect(() => {
@@ -534,7 +544,7 @@ export default function App() {
     setInvoiceData(restored.invoiceData);
     setTemplateStyle(restored.templateType);
     setEditingInvoice(record);
-    setActivePage('INVOICE');
+    handleSelectPage('INVOICE');
     setMobileTab('FORM');
     setToastMessage(
       `Mode Edit: Invoice ${restored.invoiceData.noInv || record.noInvoice} dimuat ke form.`
@@ -582,11 +592,11 @@ export default function App() {
   return (
     <>
       {/* Seluruh Aplikasi Interaktif disembunyikan saat Cetak Printer */}
-      <div className="print:hidden min-h-screen bg-[#F7F5F0] text-[#213448] flex flex-col lg:flex-row">
+      <div className="print:hidden min-h-screen bg-[#F4F6F9] text-[#0F172A] flex flex-col lg:flex-row">
         {/* Kolom Kiri: Collapsible Sidebar Navigasi */}
       <Sidebar
         activePage={activePage}
-        onSelectPage={setActivePage}
+        onSelectPage={handleSelectPage}
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
         isMobileDrawerOpen={isMobileDrawerOpen}
@@ -598,7 +608,7 @@ export default function App() {
         archivedCount={archivedInvoices.length}
         sheetsStatus={sheetsStatus}
         onOpenSheetsSettings={() => {
-          setActivePage('ARCHIVE');
+          handleSelectPage('ARCHIVE');
           setIsSheetsSettingsModalOpen(true);
         }}
       />
@@ -606,7 +616,7 @@ export default function App() {
       {/* Kolom Kanan: Area Kerja Utama */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="no-print sticky top-0 z-30 bg-white/95 border-b border-[#547792]/25 shadow-[0_1px_2px_rgba(27,43,60,0.03)] px-4 lg:px-6 py-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
+        <header className="no-print sticky top-0 z-30 bg-white/95 border-b border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 lg:px-6 py-2.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <button
               type="button"
@@ -614,34 +624,34 @@ export default function App() {
               aria-label={isSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
               title={isSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
               data-testid="topbar-sidebar-toggle"
-              className="p-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:p-1.5 flex items-center justify-center rounded-lg text-[#3E5C73] hover:text-[#1B2B3C] hover:bg-[#F8FAFC] border border-[#547792]/35 transition-colors duration-200 shrink-0 cursor-pointer"
+              className="p-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:p-1.5 flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors duration-200 shrink-0 cursor-pointer"
             >
               <PanelLeft className="w-4 h-4" aria-hidden="true" />
             </button>
             {activePage === 'DASHBOARD' ? (
-              <div className="text-base font-bold tracking-tight text-[#1B2B3C] whitespace-nowrap">
+              <div className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
                 Dashboard Operasional
               </div>
             ) : (
-              <h1 className="text-base font-bold tracking-tight text-[#1B2B3C] whitespace-nowrap">
+              <h1 className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
                 {activePage === 'INVOICE'
                   ? 'Buat Invoice'
                   : activePage === 'PKB'
-                  ? 'Buat PKB (Perintah Kerja Bengkel)'
+                  ? 'Buat PKB'
                   : activePage === 'BILLING'
                   ? 'Buat Tagihan'
                   : 'Arsip Dokumen'}
               </h1>
             )}
             {activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium tabular-nums text-[#3E5C73] bg-[#F8FAFC] border border-[#547792]/25 max-w-full truncate">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium tabular-nums text-slate-600 bg-slate-100 border border-slate-200 max-w-full truncate">
                 {activePage === 'BILLING'
                   ? `${archivedInvoices.filter((item) => !hasBillingStatus(item.statusTagihan)).length} belum direkap`
                   : `${archivedInvoices.length} dokumen tersimpan`}
               </span>
             ) : (
               <span
-                className="text-xs font-mono font-medium bg-[#EFE7D8]/70 text-[#1B2B3C] px-2.5 py-1 rounded-lg border border-[#547792]/25 max-w-full truncate"
+                className="text-xs font-mono font-medium bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 max-w-full truncate"
                 data-testid="topbar-target-filename"
                 title={targetFilename}
               >
@@ -650,38 +660,29 @@ export default function App() {
             )}
           </div>
 
-          {/* Tombol Aksi + Pemilih Template di Kanan Atas */}
+          {/* Tombol Aksi + Pemilih Template di Kanan Atas (1 baris rapi di desktop) */}
           {activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setActivePage('INVOICE')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#213448] hover:bg-[#486B85] rounded-lg shadow-xs transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => handleSelectPage('INVOICE')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#1E3A5F] hover:bg-[#162C49] rounded-lg shadow-xs transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Buat Invoice</span>
               </button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto">
-              <button
-                type="button"
-                onClick={() => setIsSpoModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#EAE0CF] bg-[#213448] hover:bg-[#486B85] hover:text-white rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileSearch className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Ekstrak SPO</span>
-              </button>
-
+            <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto xl:shrink-0">
               {/* Pemilih Template Desain (Default vs New Gen) */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] sm:min-h-0 bg-[#F8FAFC] border border-[#547792]/40 hover:border-[#213448]/60 rounded-lg transition-colors duration-200 shrink-0">
-                <LayoutTemplate className="w-3.5 h-3.5 text-[#3E5C73] shrink-0" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] sm:min-h-0 bg-slate-50 border border-slate-300 hover:border-slate-400 rounded-lg transition-colors duration-200 shrink-0">
+                <LayoutTemplate className="w-3.5 h-3.5 text-slate-600 shrink-0" aria-hidden="true" />
                 <select
                   aria-label="Template Desain"
                   data-testid="template-style-select"
                   value={templateStyle}
                   onChange={(e) => setTemplateStyle(parseTemplateStyle(e.target.value))}
-                  className="text-xs font-semibold text-[#1B2B3C] bg-transparent rounded focus-visible:outline-2 focus-visible:outline-[#213448] cursor-pointer pr-0.5"
+                  className="text-xs font-semibold text-slate-800 bg-transparent rounded focus-visible:outline-2 focus-visible:outline-[#1E3A5F] cursor-pointer pr-0.5"
                 >
                   <option value="default">Default</option>
                   <option value="newgen">New Gen</option>
@@ -691,33 +692,33 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsResetConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#1B2B3C] bg-white hover:bg-[#F8FAFC] border border-[#547792]/40 rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+                title="Reset Form"
+                aria-label="Reset Form"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-[#3E5C73]" aria-hidden="true" />
-                <span>Reset Form</span>
+                <RotateCcw className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                <span>Reset</span>
               </button>
 
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#1B2B3C] bg-white hover:bg-[#F8FAFC] border border-[#547792]/40 rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+                title="Cetak Printer (Cmd/Ctrl + P)"
+                aria-label="Cetak Printer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5 text-[#3E5C73]" aria-hidden="true" />
-                <span>Cetak Printer</span>
+                <Printer className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                <span>Cetak</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleDownloadPdfClick}
                 data-testid="topbar-download-pdf-btn"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#486B85] hover:bg-[#213448] rounded-lg shadow-xs transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>
-                  {activePage === 'INVOICE'
-                    ? 'Download PDF Invoice'
-                    : 'Download PDF PKB'}
-                </span>
+                <span>Download PDF</span>
               </button>
             </div>
           )}
@@ -729,7 +730,7 @@ export default function App() {
             role="status"
             aria-live="polite"
             data-testid="app-toast"
-            className="no-print fixed bottom-5 right-5 z-40 max-w-[calc(100vw-2.5rem)] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#1B2B3C] text-[#EAE0CF] text-xs font-medium shadow-lg border border-[#547792]/60"
+            className="no-print fixed bottom-5 right-5 z-40 max-w-[calc(100vw-2.5rem)] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0F172A] text-slate-100 text-xs font-medium shadow-lg border border-slate-700"
           >
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
             <span>{toastMessage}</span>
@@ -737,7 +738,7 @@ export default function App() {
         )}
 
         {/* Workspace */}
-        <main className="flex-1 p-5 lg:p-6">
+        <main className="flex-1 p-4 lg:p-6">
           {activePage === 'DASHBOARD' ? (
             <DashboardView
               records={archivedInvoices}
@@ -746,22 +747,26 @@ export default function App() {
               sheetsStatus={sheetsStatus}
               activeDraft={activeDraft}
               onResumeDraft={(draftType) => {
-                setActivePage(draftType);
+                handleSelectPage(draftType);
                 setMobileTab('FORM');
               }}
               onOpenInvoice={handleOpenArchivedInvoice}
-              onNavigateToBilling={() => setActivePage('BILLING')}
-              onNavigateToCreateInvoice={() => setActivePage('INVOICE')}
+              onOpenSpoModal={() => {
+                handleSelectPage('INVOICE');
+                setIsSpoModalOpen(true);
+              }}
+              onNavigateToBilling={() => handleSelectPage('BILLING')}
+              onNavigateToCreateInvoice={() => handleSelectPage('INVOICE')}
               onNavigateToArchiveSettings={() => {
-                setActivePage('ARCHIVE');
+                handleSelectPage('ARCHIVE');
                 setIsSheetsSettingsModalOpen(true);
               }}
             />
           ) : activePage === 'ARCHIVE' ? (
             <Suspense
               fallback={
-                <div className="flex items-center justify-center py-16 text-xs text-[#3E5C73] gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#547792]" aria-hidden="true" />
+                <div className="flex items-center justify-center py-16 text-xs text-slate-600 gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1E3A5F]" aria-hidden="true" />
                   <span>Memuat halaman Arsip Dokumen...</span>
                 </div>
               }
@@ -775,7 +780,7 @@ export default function App() {
                 onRefresh={refreshArchive}
                 onOpenInvoice={handleOpenArchivedInvoice}
                 onDeleteInvoice={handleDeleteArchivedInvoice}
-                onNavigateToCreate={() => setActivePage('INVOICE')}
+                onNavigateToCreate={() => handleSelectPage('INVOICE')}
                 isSettingsModalOpen={isSheetsSettingsModalOpen}
                 onOpenSettingsModal={() => setIsSheetsSettingsModalOpen(true)}
                 onCloseSettingsModal={() => setIsSheetsSettingsModalOpen(false)}
@@ -784,8 +789,8 @@ export default function App() {
           ) : activePage === 'BILLING' ? (
             <Suspense
               fallback={
-                <div className="flex items-center justify-center py-16 text-xs text-[#3E5C73] gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#547792]" aria-hidden="true" />
+                <div className="flex items-center justify-center py-16 text-xs text-slate-600 gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1E3A5F]" aria-hidden="true" />
                   <span>Memuat halaman Buat Tagihan...</span>
                 </div>
               }
@@ -796,14 +801,14 @@ export default function App() {
                 errorMessage={archiveError}
                 onMarkInvoicesBilled={handleMarkInvoicesBilled}
                 onNavigateToArchiveSettings={() => {
-                  setActivePage('ARCHIVE');
+                  handleSelectPage('ARCHIVE');
                   setIsSheetsSettingsModalOpen(true);
                 }}
                 onNavigateToArchiveRecaps={() => {
                   setArchiveViewMode('RECAPS');
-                  setActivePage('ARCHIVE');
+                  handleSelectPage('ARCHIVE');
                 }}
-                onNavigateToCreateInvoice={() => setActivePage('INVOICE')}
+                onNavigateToCreateInvoice={() => handleSelectPage('INVOICE')}
               />
             </Suspense>
           ) : (
@@ -865,6 +870,7 @@ export default function App() {
                         onChange={handleInvoiceFormChange}
                         editingInvoiceNo={editingInvoice ? editingInvoice.noInvoice : null}
                         onExitEditMode={() => setEditingInvoice(null)}
+                        onOpenSpoModal={() => setIsSpoModalOpen(true)}
                       />
                     ) : (
                       <PkbFormPanel
@@ -872,28 +878,29 @@ export default function App() {
                         linkedNoInv={invoiceData.noInv}
                         activeInvoicePreset={invoiceData.presetId}
                         onChange={handlePkbFormChange}
+                        onOpenSpoModal={() => setIsSpoModalOpen(true)}
                       />
                     )}
                   </div>
 
-                  {/* Panel Kanan: Live Preview Kertas A4 (Kertas putih #FFFFFF di dalam bingkai #EAE0CF/35) */}
+                  {/* Panel Kanan: Live Preview Kertas A4 Auto-Fit Scale */}
                   <div
                     className={`min-w-0 xl:col-span-7 ${
                       mobileTab === 'PREVIEW' ? 'block' : 'hidden xl:block'
                     }`}
                   >
-                    <div className="bg-[#EAE0CF]/35 rounded-2xl p-4 sm:p-5 border border-[#94B4C1]/35 overflow-x-auto">
+                    <div className="bg-[#E8EDF3] rounded-2xl p-3 sm:p-4 border border-slate-200">
                       <div className="no-print flex items-center justify-between mb-3 px-1">
-                        <span className="text-xs font-semibold text-[#213448]">
+                        <span className="text-xs font-semibold text-slate-800">
                           {activePage === 'INVOICE'
-                            ? 'Live Preview Kertas A4 Invoice (Identik Cetak & PDF Vektor)'
-                            : 'Live Preview Kertas A4 PKB (Identik Cetak & PDF Vektor)'}
+                            ? 'Live Preview Kertas A4 Invoice'
+                            : 'Live Preview Kertas A4 PKB'}
                         </span>
-                        <span className="text-xs font-mono text-[#3E5C73] tabular-nums">
-                          210mm × 297mm
+                        <span className="text-[11px] font-mono text-slate-600 tabular-nums">
+                          {previewScalePercent}% · 210mm × 297mm
                         </span>
                       </div>
-                      <div className="min-w-[680px]">
+                      <ScaledA4Preview onScaleChange={setPreviewScalePercent}>
                         {activePage === 'INVOICE' ? (
                           <InvoicePaperPreview
                             data={invoiceData}
@@ -905,7 +912,7 @@ export default function App() {
                             templateStyle={templateStyle}
                           />
                         )}
-                      </div>
+                      </ScaledA4Preview>
                     </div>
                   </div>
                 </div>
@@ -1040,7 +1047,7 @@ export default function App() {
                       onClick={() => {
                         setIsDownloadConfirmOpen(false);
                         setDownloadModalError('');
-                        setActivePage('ARCHIVE');
+                        handleSelectPage('ARCHIVE');
                         setIsSheetsSettingsModalOpen(true);
                       }}
                       className="text-xs font-semibold text-[#213448] underline hover:text-[#547792] cursor-pointer"
@@ -1068,7 +1075,7 @@ export default function App() {
                   disabled={isSavingAndDownloading}
                   onClick={handleSaveAndDownload}
                   data-testid="save-and-download-btn"
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {isSavingAndDownloading ? (
                     <>
