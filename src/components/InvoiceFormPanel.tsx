@@ -128,9 +128,9 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
   };
 
   const inputClass =
-    'w-full px-3 py-2 text-sm text-[#213448] bg-white border border-[#547792]/45 rounded-lg focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40';
+    'w-full px-3 py-2 text-sm text-[#1B2B3C] bg-[#F8FAFC] border border-[#547792]/35 rounded-lg transition-colors duration-150 focus:bg-white focus:border-[#486B85] focus:ring-2 focus:ring-[#486B85]/30';
   const itemInputClass =
-    'px-3 py-1.5 text-xs text-[#213448] bg-white border border-[#547792]/45 rounded-md focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40';
+    'px-3 py-1.5 text-xs text-[#1B2B3C] bg-[#F8FAFC] border border-[#547792]/35 rounded-md transition-colors duration-150 focus:bg-white focus:border-[#486B85] focus:ring-2 focus:ring-[#486B85]/30';
 
   return (
     <div className="space-y-5">
@@ -157,7 +157,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
       )}
 
       {/* SECTION 1 (TOP): Informasi Klien (Kepada Yth) */}
-      <section className="bg-white rounded-xl border border-[#94B4C1]/40 p-5 shadow-sm">
+      <section className="pmp-card rounded-2xl p-5">
         <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-[#EAE0CF]">
           <Building2 className="w-4 h-4 text-[#547792] shrink-0" />
           <h2 className="text-sm font-bold text-[#213448]">
@@ -189,7 +189,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
       </section>
 
       {/* SECTION: Penomoran & Informasi Bengkel */}
-      <section className="bg-white rounded-xl border border-[#94B4C1]/40 p-5 shadow-sm">
+      <section className="pmp-card rounded-2xl p-5">
         <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-[#EAE0CF]">
           <FileText className="w-4 h-4 text-[#547792] shrink-0" />
           <h2 className="text-sm font-bold text-[#213448]">
@@ -339,7 +339,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
       </section>
 
       {/* SECTION: Data Kendaraan & SPO */}
-      <section className="bg-white rounded-xl border border-[#94B4C1]/40 p-5 shadow-sm">
+      <section className="pmp-card rounded-2xl p-5">
         <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-[#EAE0CF]">
           <Car className="w-4 h-4 text-[#547792] shrink-0" />
           <h2 className="text-sm font-bold text-[#213448]">Data Kendaraan & SPO</h2>
@@ -450,7 +450,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
       </section>
 
       {/* SECTION: Tabel List Jasa */}
-      <section className="bg-white rounded-xl border border-[#94B4C1]/40 p-5 shadow-sm">
+      <section className="pmp-card rounded-2xl p-5">
         <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-[#EAE0CF]">
           <div className="flex items-center gap-2.5">
             <Wrench className="w-4 h-4 text-[#547792] shrink-0" />
@@ -569,7 +569,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
       </section>
 
       {/* SECTION: Tabel List Sparepart */}
-      <section className="bg-white rounded-xl border border-[#94B4C1]/40 p-5 shadow-sm">
+      <section className="pmp-card rounded-2xl p-5">
         <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-[#EAE0CF]">
           <div className="flex items-center gap-2.5">
             <Wrench className="w-4 h-4 text-[#547792] shrink-0" />
@@ -700,7 +700,7 @@ export const InvoiceFormPanel: React.FC<InvoiceFormPanelProps> = ({
       </section>
 
       {/* SECTION: Pengaturan Pajak & Penandatangan */}
-      <section className="bg-white rounded-xl border border-[#94B4C1]/40 p-5 shadow-sm">
+      <section className="pmp-card rounded-2xl p-5">
         <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-[#EAE0CF]">
           <Settings2 className="w-4 h-4 text-[#547792] shrink-0" />
           <h2 className="text-sm font-bold text-[#213448]">

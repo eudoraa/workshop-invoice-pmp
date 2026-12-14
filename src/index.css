@@ -1,13 +1,39 @@
 @import "tailwindcss";
 
+/* UI/UX Pro Max Design Tokens — Minimalism & Swiss Style for CV. Perkasa Mandiri Putra */
+:root {
+  --pmp-canvas: #F6F4EF;
+  --pmp-surface: #FFFFFF;
+  --pmp-surface-subtle: #F8FAFC;
+  --pmp-surface-warm: #EFE7D8;
+  --pmp-ink: #1B2B3C;
+  --pmp-ink-secondary: #3E5C73;
+  --pmp-ink-muted: #526A7E;
+  --pmp-navy: #213448;
+  --pmp-slate: #486B85;
+  --pmp-accent-emerald: #059669;
+  --pmp-border-subtle: rgba(84, 119, 146, 0.24);
+  --pmp-border-strong: rgba(84, 119, 146, 0.42);
+  --pmp-shadow-card: 0 1px 2px rgba(27, 43, 60, 0.04), 0 1px 3px rgba(27, 43, 60, 0.03);
+  --pmp-shadow-card-hover: 0 6px 14px -4px rgba(27, 43, 60, 0.08), 0 2px 6px -2px rgba(27, 43, 60, 0.04);
+  --pmp-shadow-modal: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
+}
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #F7F5F0;
-    color: #213448;
+    background-color: var(--pmp-canvas);
+    color: var(--pmp-ink);
     margin: 0;
     padding: 0;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   a[href],
@@ -20,6 +46,7 @@
   [role='button']:not([aria-disabled='true']),
   [role='tab']:not([aria-disabled='true']) {
     cursor: pointer;
+    touch-action: manipulation;
   }
 
   button:disabled,
@@ -30,8 +57,39 @@
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid #213448;
+    outline: 2px solid var(--pmp-navy);
     outline-offset: 2px;
+  }
+}
+
+/* Polished UI/UX Pro Max component helpers */
+.pmp-card {
+  background-color: var(--pmp-surface);
+  border: 1px solid var(--pmp-border-subtle);
+  box-shadow: var(--pmp-shadow-card);
+  transition: box-shadow 200ms ease, border-color 200ms ease, background-color 200ms ease;
+}
+
+.pmp-card-interactive:hover {
+  border-color: var(--pmp-border-strong);
+  box-shadow: var(--pmp-shadow-card-hover);
+}
+
+/* Subtle custom scrollbars for data tables and panels */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(84, 119, 146, 0.28);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(33, 52, 72, 0.45);
   }
 }
 

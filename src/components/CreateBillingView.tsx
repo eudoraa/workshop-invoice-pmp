@@ -233,7 +233,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
       data-testid="create-billing-view"
     >
       {/* Toolbar: Search, Client Filter, and Single Primary CTA "Buat Tagihan" */}
-      <div className="bg-white rounded-xl border border-[#547792]/35 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="pmp-card rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
           {/* Quick Search Input */}
           <div className="relative flex-1 min-w-[240px] max-w-md">
@@ -245,7 +245,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
               placeholder="Cari No. Invoice, No. Polisi, Model, atau No. SPO..."
               aria-label="Cari Invoice untuk Tagihan"
               data-testid="billing-search-input"
-              className="w-full pl-9 pr-8 py-2 min-h-[44px] sm:min-h-0 text-xs text-[#213448] bg-[#F7F5F0] border border-[#547792]/45 rounded-lg focus:bg-white focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 transition-colors"
+              className="w-full pl-9 pr-8 py-2 min-h-[44px] sm:min-h-0 text-xs text-[#1B2B3C] bg-[#F8FAFC] border border-[#547792]/35 rounded-lg focus:bg-white focus:border-[#486B85] focus:ring-2 focus:ring-[#486B85]/30 transition-colors duration-150"
             />
             {searchQuery && (
               <button
@@ -323,9 +323,9 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
       )}
 
       {/* DAFTAR INVOICE BELUM DIREKAP */}
-      <div className="bg-white rounded-xl border border-[#547792]/35 overflow-hidden">
+      <div className="pmp-card rounded-2xl overflow-hidden">
           {/* Table Header Strip */}
-          <div className="px-5 py-3.5 border-b border-[#547792]/25 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/80">
+          <div className="px-5 py-3.5 border-b border-[#547792]/20 flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC]">
             <div className="flex items-center gap-2 text-xs text-[#3E5C73]">
               <span className="font-bold text-[#213448]">Daftar Invoice Belum Direkap</span>
               <span aria-hidden="true">·</span>

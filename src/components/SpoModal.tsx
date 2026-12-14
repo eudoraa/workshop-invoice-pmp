@@ -247,9 +247,9 @@ export const SpoModal: React.FC<SpoModalProps> = ({
       aria-modal="true"
       aria-labelledby="spo-modal-title"
     >
-      <div className="bg-white rounded-2xl border border-[#547792]/35 shadow-xl w-full max-w-3xl overflow-hidden my-8">
+      <div className="bg-white rounded-2xl border border-[#547792]/30 shadow-2xl w-full max-w-3xl overflow-hidden my-8">
         {/* Modal Header */}
-        <div className="px-6 py-4 bg-[#213448] text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#1B2B3C] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <FileText className="w-5 h-5 text-[#EAE0CF]" aria-hidden="true" />
             <h2 id="spo-modal-title" className="text-base font-bold">
@@ -260,7 +260,7 @@ export const SpoModal: React.FC<SpoModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup Modal Ekstraksi SPO"
-            className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer"
+            className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#B7CDD9] hover:text-white hover:bg-white/10 transition-colors duration-200 cursor-pointer"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -269,7 +269,7 @@ export const SpoModal: React.FC<SpoModalProps> = ({
         {/* Modal Body */}
         <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
           {/* File Upload Dropzone */}
-          <div className="p-4 rounded-xl bg-[#F7F5F0] border border-dashed border-[#547792]/60 hover:border-[#213448] transition-colors flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#547792]/50 hover:border-[#213448] transition-colors duration-200 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-[#EAE0CF] text-[#213448] flex items-center justify-center shrink-0">
                 <FileUp className="w-5 h-5" aria-hidden="true" />

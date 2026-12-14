@@ -281,34 +281,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-5 max-w-[1400px] mx-auto" data-testid="dashboard-view">
       {/* Header sapaan admin dan tanggal */}
-      <section className="bg-white rounded-xl border border-[#547792]/35 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="pmp-card rounded-2xl px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1
-            className="text-xl sm:text-2xl font-bold text-[#213448] tracking-tight"
+            className="text-xl sm:text-2xl font-bold text-[#1B2B3C] tracking-tight"
             data-testid="dashboard-greeting"
           >
             {greetingText}
           </h1>
-          <p className="text-xs text-[#3E5C73] mt-1">
+          <p className="text-xs text-[#3E5C73] mt-1 leading-relaxed">
             Ringkasan operasional bengkel, progres penagihan, dan arsip CV. Perkasa Mandiri Putra
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-center">
           {isLoading && (
             <span
               role="status"
               data-testid="dashboard-syncing-badge"
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3E5C73] bg-[#EAE0CF]/60 border border-[#547792]/35 rounded-lg px-3 py-2"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3E5C73] bg-[#EAE0CF]/70 border border-[#547792]/30 rounded-lg px-3 py-2"
             >
               Menyinkronkan data...
             </span>
           )}
           <div
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[#213448] bg-[#F7F5F0] border border-[#547792]/40 rounded-lg px-3.5 py-2"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#1B2B3C] bg-[#F8FAFC] border border-[#547792]/30 rounded-xl px-3.5 py-2"
             data-testid="dashboard-date"
           >
-            <Calendar className="w-4 h-4 text-[#3E5C73] shrink-0" aria-hidden="true" />
+            <Calendar className="w-4 h-4 text-[#486B85] shrink-0" aria-hidden="true" />
             <span>{todayFormatted}</span>
           </div>
         </div>
@@ -318,7 +318,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {activeDraft && (
         <section
           data-testid="dashboard-draft-banner"
-          className="bg-[#EAE0CF]/65 rounded-xl border border-[#547792]/45 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="bg-[#EFE7D8]/75 rounded-2xl border border-[#547792]/35 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
         >
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-[#213448] text-[#EAE0CF] flex items-center justify-center shrink-0">
@@ -390,18 +390,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         aria-label="Ringkasan KPI Operasional"
       >
         <div
-          className="bg-white rounded-xl border border-[#547792]/35 p-5 flex flex-col justify-between"
+          className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
           data-testid="kpi-omzet"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#3E5C73]">Omzet</span>
-            <Wallet className="w-4 h-4 text-[#3E5C73] shrink-0" aria-hidden="true" />
+            <span className="text-xs font-semibold uppercase tracking-wide text-[#3E5C73]">
+              Omzet
+            </span>
+            <span className="w-8 h-8 rounded-lg bg-[#F8FAFC] border border-[#547792]/20 flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4 text-[#3E5C73]" aria-hidden="true" />
+            </span>
           </div>
           <div className="mt-3">
-            <div className="text-xl font-bold font-mono tabular-nums text-[#213448]">
+            <div className="text-xl font-bold font-mono tabular-nums text-[#1B2B3C]">
               Rp {formatCurrencyComma(metrics.totalOmzet)}
             </div>
-            <p className="text-[11px] text-[#3E5C73] mt-1">
+            <p className="text-[11px] text-[#526A7E] mt-1">
               Total nilai seluruh invoice tersimpan
             </p>
           </div>
@@ -409,20 +413,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Prioritas utama admin: invoice yang belum direkap tagihan */}
         <div
-          className="bg-amber-50/70 rounded-xl border-2 border-amber-500/80 p-5 flex flex-col justify-between shadow-xs"
+          className="bg-amber-50/75 rounded-2xl border border-amber-400/90 p-5 flex flex-col justify-between shadow-xs transition-shadow duration-200 hover:shadow-md"
           data-testid="kpi-unbilled"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#213448] inline-flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wide text-[#1B2B3C] inline-flex items-center gap-2">
               <span>Belum Ditagih</span>
-              <span className="px-2 py-0.5 rounded bg-amber-200/85 text-amber-950 text-[11px] font-bold">
+              <span className="px-2 py-0.5 rounded-md bg-amber-200/90 text-amber-950 text-[10px] font-bold tracking-normal normal-case">
                 Perlu Rekapan
               </span>
             </span>
-            <AlertCircle className="w-4 h-4 text-amber-800 shrink-0" aria-hidden="true" />
+            <span className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-4 h-4 text-amber-800" aria-hidden="true" />
+            </span>
           </div>
           <div className="mt-3">
-            <div className="text-xl font-bold font-mono tabular-nums text-[#213448]">
+            <div className="text-xl font-bold font-mono tabular-nums text-[#1B2B3C]">
               Rp {formatCurrencyComma(metrics.unbilledTotal)}
             </div>
             <p className="text-[11px] text-amber-900 font-semibold mt-1 font-mono tabular-nums">
@@ -432,15 +438,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          className="bg-white rounded-xl border border-[#547792]/35 p-5 flex flex-col justify-between"
+          className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
           data-testid="kpi-billed"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#3E5C73]">Sudah Ditagih</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span className="text-xs font-semibold uppercase tracking-wide text-[#3E5C73]">
+              Sudah Ditagih
+            </span>
+            <span className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+            </span>
           </div>
           <div className="mt-3">
-            <div className="text-xl font-bold font-mono tabular-nums text-[#213448]">
+            <div className="text-xl font-bold font-mono tabular-nums text-[#1B2B3C]">
               Rp {formatCurrencyComma(metrics.billedTotal)}
             </div>
             <p className="text-[11px] text-emerald-800 font-medium mt-1 font-mono tabular-nums">
@@ -450,18 +460,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          className="bg-white rounded-xl border border-[#547792]/35 p-5 flex flex-col justify-between"
+          className="pmp-card pmp-card-interactive rounded-2xl p-5 flex flex-col justify-between"
           data-testid="kpi-units"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#3E5C73]">Unit</span>
-            <Car className="w-4 h-4 text-[#3E5C73] shrink-0" aria-hidden="true" />
+            <span className="text-xs font-semibold uppercase tracking-wide text-[#3E5C73]">
+              Unit
+            </span>
+            <span className="w-8 h-8 rounded-lg bg-[#F8FAFC] border border-[#547792]/20 flex items-center justify-center shrink-0">
+              <Car className="w-4 h-4 text-[#3E5C73]" aria-hidden="true" />
+            </span>
           </div>
           <div className="mt-3">
-            <div className="text-xl font-bold font-mono tabular-nums text-[#213448]">
+            <div className="text-xl font-bold font-mono tabular-nums text-[#1B2B3C]">
               {metrics.unitCount} Unit
             </div>
-            <p className="text-[11px] text-[#3E5C73] mt-1">
+            <p className="text-[11px] text-[#526A7E] mt-1">
               Total kendaraan / transaksi tercatat
             </p>
           </div>
@@ -470,7 +484,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Grafik omzet 6 bulan & ringkasan klien */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-7 bg-white rounded-xl border border-[#547792]/35 p-5 flex flex-col justify-between">
+        <div className="lg:col-span-7 pmp-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
           {isLoading && records.length === 0 ? (
             <div className="space-y-3 py-4">
               <div className="h-5 w-48 rounded bg-[#F7F5F0] animate-pulse" />
@@ -482,7 +496,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          className="lg:col-span-5 bg-white rounded-xl border border-[#547792]/35 p-5 flex flex-col justify-between"
+          className="lg:col-span-5 pmp-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between"
           data-testid="dashboard-client-summary"
         >
           <div>
@@ -563,10 +577,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Daftar invoice terbaru & pengingat tagihan (proporsi 8/4 agar ritme berbeda dari baris grafik) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div
-          className="lg:col-span-8 bg-white rounded-xl border border-[#547792]/35 overflow-hidden flex flex-col"
+          className="lg:col-span-8 pmp-card rounded-2xl overflow-hidden flex flex-col"
           data-testid="dashboard-latest-invoices"
         >
-          <div className="px-5 py-3.5 border-b border-[#547792]/25 bg-[#F7F5F0]/80 flex items-center justify-between gap-2">
+          <div className="px-5 py-3.5 border-b border-[#547792]/20 bg-[#F8FAFC] flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-[#213448]">Invoice Terbaru</h2>
               <p className="text-[11px] text-[#3E5C73]">
@@ -654,11 +668,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          className="lg:col-span-4 bg-white rounded-xl border border-[#547792]/35 overflow-hidden flex flex-col justify-between"
+          className="lg:col-span-4 pmp-card rounded-2xl overflow-hidden flex flex-col justify-between"
           data-testid="dashboard-ready-to-bill"
         >
           <div>
-            <div className="px-5 py-3.5 border-b border-[#547792]/25 bg-[#EAE0CF]/40 flex items-center justify-between gap-2">
+            <div className="px-5 py-3.5 border-b border-[#547792]/20 bg-[#EFE7D8]/50 flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-[#213448]">Siap Masuk Tagihan</h2>
                 <p className="text-[11px] text-[#3E5C73]">

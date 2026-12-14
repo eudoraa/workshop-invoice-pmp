@@ -293,7 +293,7 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   return (
     <div className="space-y-5 max-w-[1400px] mx-auto" data-testid="invoice-archive-view">
       {/* Toolbar: Search, Client Filter, Refresh, Settings */}
-      <div className="bg-white rounded-xl border border-[#547792]/35 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="pmp-card rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
           {/* Quick Search Input */}
           <div className="relative flex-1 min-w-[240px] max-w-md">
@@ -309,7 +309,7 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
               }
               aria-label="Cari Arsip Invoice"
               data-testid="archive-search-input"
-              className="w-full pl-9 pr-8 py-2 min-h-[44px] sm:min-h-0 text-xs text-[#213448] bg-[#F7F5F0] border border-[#547792]/45 rounded-lg focus:bg-white focus:border-[#547792] focus:ring-2 focus:ring-[#547792]/40 transition-colors"
+              className="w-full pl-9 pr-8 py-2 min-h-[44px] sm:min-h-0 text-xs text-[#1B2B3C] bg-[#F8FAFC] border border-[#547792]/35 rounded-lg focus:bg-white focus:border-[#486B85] focus:ring-2 focus:ring-[#486B85]/30 transition-colors duration-150"
             />
             {searchQuery && (
               <button
@@ -410,26 +410,20 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
       )}
 
       {/* Main Content Container */}
-      <div className="bg-white rounded-xl border border-[#547792]/35 overflow-hidden">
+      <div className="pmp-card rounded-2xl overflow-hidden">
         {/* Table Header Strip with Dropdown Selector & Metadata */}
-        <div className="px-5 py-3.5 border-b border-[#547792]/25 flex flex-wrap items-center justify-between gap-2 bg-[#F7F5F0]/80">
+        <div className="px-5 py-3.5 border-b border-[#547792]/20 flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC]">
           <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#3E5C73]">
-            <div className="relative inline-flex items-center">
-              <select
-                value={activeViewMode}
-                onChange={(e) => handleChangeViewMode(e.target.value as 'INVOICES' | 'RECAPS')}
-                aria-label="Pilih Jenis Daftar Arsip"
-                data-testid="archive-list-select"
-                className="appearance-none font-bold text-xs text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/45 rounded-lg pl-3 pr-8 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#547792]/40 transition-colors"
-              >
-                <option value="INVOICES">Daftar Invoice Tersimpan</option>
-                <option value="RECAPS">Daftar Rekapan Tagihan</option>
-              </select>
-              <ChevronDown
-                className="w-3.5 h-3.5 text-[#3E5C73] absolute right-2.5 pointer-events-none"
-                aria-hidden="true"
-              />
-            </div>
+            <select
+              value={activeViewMode}
+              onChange={(e) => handleChangeViewMode(e.target.value as 'INVOICES' | 'RECAPS')}
+              aria-label="Pilih Jenis Daftar Arsip"
+              data-testid="archive-list-select"
+              className="font-bold text-xs text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/45 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#547792]/40 transition-colors"
+            >
+              <option value="INVOICES">Daftar Invoice Tersimpan</option>
+              <option value="RECAPS">Daftar Rekapan Tagihan</option>
+            </select>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">
               {activeViewMode === 'INVOICES'

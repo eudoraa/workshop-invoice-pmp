@@ -63,8 +63,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div>
         {/* Header Sidebar */}
         <div
-          className={`border-b border-[#547792]/40 flex items-center ${
-            expanded ? 'p-4 justify-between gap-2.5' : 'p-3 justify-center'
+          className={`border-b border-white/10 flex items-center ${
+            expanded ? 'px-4 py-3.5 justify-between gap-2.5' : 'p-3 justify-center'
           }`}
         >
           {expanded ? (
@@ -78,16 +78,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title="Buka Dashboard Operasional"
                 aria-label="CV PERKASA MANDIRI PUTRA - Buka Dashboard"
                 data-testid={isMobile ? 'mobile-sidebar-brand-btn' : 'sidebar-brand-btn'}
-                className="flex items-start gap-2.5 min-w-0 text-left rounded-lg -m-1 p-1 hover:bg-[#547792]/25 transition-colors cursor-pointer"
+                className="flex items-center gap-2.5 min-w-0 text-left rounded-xl -m-1.5 p-1.5 hover:bg-white/8 transition-colors duration-200 cursor-pointer"
               >
-                <div className="w-9 h-9 rounded-lg bg-[#547792]/25 border border-[#94B4C1]/40 flex items-center justify-center shrink-0 shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-[#547792]/35 border border-white/15 flex items-center justify-center shrink-0 shadow-xs">
                   <Wrench className="w-4 h-4 text-[#EAE0CF]" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-white leading-snug">
+                  <div className="text-xs font-bold tracking-tight text-white leading-snug">
                     CV PERKASA MANDIRI PUTRA
                   </div>
-                  <p className="text-[11px] text-[#94B4C1] mt-0.5 truncate">
+                  <p className="text-[11px] text-[#B7CDD9] mt-0.5 truncate">
                     Workshop Invoice System
                   </p>
                 </div>
@@ -99,7 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 aria-expanded={isMobile ? undefined : isSidebarOpen}
                 aria-label={isMobile ? 'Tutup Menu Navigasi' : 'Tutup Sidebar'}
                 title={isMobile ? 'Tutup Menu Navigasi' : 'Tutup Sidebar'}
-                className="p-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors shrink-0 cursor-pointer"
+                className="p-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:p-1.5 flex items-center justify-center rounded-lg text-[#B7CDD9] hover:text-white hover:bg-white/10 transition-colors duration-200 shrink-0 cursor-pointer"
               >
                 {isMobile ? (
                   <X className="w-4 h-4" aria-hidden="true" />
@@ -115,7 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-expanded={isSidebarOpen}
               aria-label="Buka Sidebar"
               title="Buka Sidebar"
-              className="w-10 h-10 rounded-lg bg-[#547792]/25 hover:bg-[#547792]/40 border border-[#94B4C1]/40 flex items-center justify-center text-[#EAE0CF] hover:text-white transition-colors cursor-pointer"
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center text-[#EAE0CF] hover:text-white transition-colors duration-200 cursor-pointer"
             >
               <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -124,11 +124,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation Sections */}
         <nav
-          className={expanded ? 'p-4 space-y-4' : 'p-2.5 space-y-3.5'}
+          className={expanded ? 'p-3.5 space-y-4' : 'p-2.5 space-y-3.5'}
           aria-label="Navigasi Utama"
         >
           {/* Standalone Top Menu: Dashboard */}
-          <div className="pb-4 border-b border-[#547792]/35">
+          <div className="pb-3.5 border-b border-white/10">
             <button
               type="button"
               onClick={() => {
@@ -139,24 +139,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Dashboard"
               aria-current={activePage === 'DASHBOARD' ? 'page' : undefined}
               data-testid={isMobile ? 'mobile-sidebar-dashboard' : 'sidebar-dashboard'}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
+              className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'DASHBOARD'
-                  ? 'bg-[#547792] text-white shadow-xs'
-                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
               }`}
             >
+              {expanded && activePage === 'DASHBOARD' && (
+                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+              )}
               <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Dashboard</span>}
             </button>
           </div>
 
-          {/* Section 1: MENU UTAMA */}
-          <div className="space-y-1.5">
+          {/* Section 1: DOKUMEN & OPERASIONAL */}
+          <div className="space-y-1">
             {expanded && (
-              <div className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-[#94B4C1] uppercase">
-                MENU UTAMA
+              <div className="px-3 mb-2 text-[10px] font-bold tracking-[0.08em] text-[#94B4C1] uppercase">
+                OPERASIONAL
               </div>
             )}
 
@@ -169,14 +172,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Buat Invoice"
               aria-label="Buat Invoice"
               aria-current={activePage === 'INVOICE' ? 'page' : undefined}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
+              className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'INVOICE'
-                  ? 'bg-[#547792] text-white shadow-xs'
-                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
               }`}
             >
+              {expanded && activePage === 'INVOICE' && (
+                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+              )}
               <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat Invoice</span>}
             </button>
@@ -190,14 +196,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               title="Buat PKB"
               aria-label="Buat PKB"
               aria-current={activePage === 'PKB' ? 'page' : undefined}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
+              className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'PKB'
-                  ? 'bg-[#547792] text-white shadow-xs'
-                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
               }`}
             >
+              {expanded && activePage === 'PKB' && (
+                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+              )}
               <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat PKB</span>}
             </button>
@@ -212,24 +221,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Buat Tagihan"
               aria-current={activePage === 'BILLING' ? 'page' : undefined}
               data-testid={isMobile ? 'mobile-sidebar-tagihan' : 'sidebar-tagihan'}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
+              className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'BILLING'
-                  ? 'bg-[#547792] text-white shadow-xs'
-                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
               }`}
             >
+              {expanded && activePage === 'BILLING' && (
+                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+              )}
               <FileCheck2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat Tagihan</span>}
             </button>
           </div>
 
-          {/* Section 2: TOOLS */}
-          <div className="pt-4 border-t border-[#547792]/35 space-y-1.5">
+          {/* Section 2: ALAT & ARSIP */}
+          <div className="pt-3.5 border-t border-white/10 space-y-1">
             {expanded && (
-              <div className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-[#94B4C1] uppercase">
-                TOOLS
+              <div className="px-3 mb-2 text-[10px] font-bold tracking-[0.08em] text-[#94B4C1] uppercase">
+                ALAT &amp; ARSIP
               </div>
             )}
 
@@ -247,14 +259,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Kalkulator"
               aria-pressed={isCalculatorOpen}
               data-testid={isMobile ? 'mobile-sidebar-kalkulator' : 'sidebar-kalkulator'}
-              className={`w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
+              className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 isCalculatorOpen
-                  ? 'bg-[#547792] text-white shadow-xs'
-                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
               }`}
             >
+              {expanded && isCalculatorOpen && (
+                <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+              )}
               <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Kalkulator</span>}
             </button>
@@ -269,15 +284,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label="Arsip"
               aria-current={activePage === 'ARCHIVE' ? 'page' : undefined}
               data-testid={isMobile ? 'mobile-sidebar-arsip' : 'sidebar-arsip'}
-              className={`relative w-full flex items-center rounded-lg font-semibold text-sm transition-colors cursor-pointer min-h-[44px] lg:min-h-0 ${
+              className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
                 expanded ? 'justify-between gap-2 px-3 py-2.5' : 'justify-center p-2.5'
               } ${
                 activePage === 'ARCHIVE'
-                  ? 'bg-[#547792] text-white shadow-xs'
-                  : 'text-[#94B4C1] hover:bg-[#547792]/30 hover:text-white'
+                  ? 'bg-[#486B85] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-[#B7CDD9] hover:bg-white/8 hover:text-white'
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
+                {expanded && activePage === 'ARCHIVE' && (
+                  <span className="w-1 h-4 rounded-full bg-[#EAE0CF] shrink-0" aria-hidden="true" />
+                )}
                 <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {expanded && <span className="truncate">Arsip</span>}
               </span>
@@ -286,8 +304,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   data-testid={isMobile ? 'mobile-sidebar-arsip-count' : 'sidebar-arsip-count'}
                   className={`px-2 py-0.5 text-[11px] font-mono tabular-nums rounded-md shrink-0 ${
                     activePage === 'ARCHIVE'
-                      ? 'bg-[#213448]/60 text-[#EAE0CF]'
-                      : 'bg-[#182736] text-[#94B4C1]'
+                      ? 'bg-[#1B2B3C]/70 text-[#EAE0CF]'
+                      : 'bg-[#162432] text-[#B7CDD9]'
                   }`}
                 >
                   {archivedCount}
@@ -295,7 +313,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               ) : (
                 archivedCount > 0 && (
                   <span
-                    className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EAE0CF] text-[#213448] text-[11px] leading-none font-mono font-bold tabular-nums flex items-center justify-center"
+                    className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EAE0CF] text-[#1B2B3C] text-[10px] leading-none font-mono font-bold tabular-nums flex items-center justify-center shadow-xs"
                     aria-hidden="true"
                   >
                     {archivedCount > 99 ? '99+' : archivedCount}

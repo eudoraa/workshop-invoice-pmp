@@ -606,24 +606,24 @@ export default function App() {
       {/* Kolom Kanan: Area Kerja Utama */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="no-print sticky top-0 z-30 bg-white border-b border-[#547792]/30 px-4 lg:px-5 py-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="no-print sticky top-0 z-30 bg-white/95 border-b border-[#547792]/25 shadow-[0_1px_2px_rgba(27,43,60,0.03)] px-4 lg:px-6 py-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <button
               type="button"
               onClick={handleTopBarSidebarToggle}
               aria-label={isSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
               title={isSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
               data-testid="topbar-sidebar-toggle"
-              className="p-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:p-1.5 flex items-center justify-center rounded-lg text-[#3E5C73] hover:text-[#213448] hover:bg-[#EAE0CF]/40 border border-[#547792]/45 transition-colors shrink-0 cursor-pointer"
+              className="p-2 min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 lg:p-1.5 flex items-center justify-center rounded-lg text-[#3E5C73] hover:text-[#1B2B3C] hover:bg-[#F8FAFC] border border-[#547792]/35 transition-colors duration-200 shrink-0 cursor-pointer"
             >
               <PanelLeft className="w-4 h-4" aria-hidden="true" />
             </button>
             {activePage === 'DASHBOARD' ? (
-              <div className="text-base font-bold text-[#213448] whitespace-nowrap">
+              <div className="text-base font-bold tracking-tight text-[#1B2B3C] whitespace-nowrap">
                 Dashboard Operasional
               </div>
             ) : (
-              <h1 className="text-base font-bold text-[#213448] whitespace-nowrap">
+              <h1 className="text-base font-bold tracking-tight text-[#1B2B3C] whitespace-nowrap">
                 {activePage === 'INVOICE'
                   ? 'Buat Invoice'
                   : activePage === 'PKB'
@@ -634,14 +634,14 @@ export default function App() {
               </h1>
             )}
             {activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
-              <span className="text-xs font-mono tabular-nums text-[#3E5C73] truncate">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium tabular-nums text-[#3E5C73] bg-[#F8FAFC] border border-[#547792]/25 max-w-full truncate">
                 {activePage === 'BILLING'
                   ? `${archivedInvoices.filter((item) => !hasBillingStatus(item.statusTagihan)).length} belum direkap`
                   : `${archivedInvoices.length} dokumen tersimpan`}
               </span>
             ) : (
               <span
-                className="text-xs font-mono bg-[#EAE0CF]/55 text-[#213448] px-2.5 py-1 rounded-md border border-[#547792]/35 truncate"
+                className="text-xs font-mono font-medium bg-[#EFE7D8]/70 text-[#1B2B3C] px-2.5 py-1 rounded-lg border border-[#547792]/25 max-w-full truncate"
                 data-testid="topbar-target-filename"
                 title={targetFilename}
               >
@@ -656,7 +656,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActivePage('INVOICE')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#213448] hover:bg-[#486B85] rounded-lg shadow-xs transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Buat Invoice</span>
@@ -667,21 +667,21 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsSpoModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#EAE0CF] bg-[#213448] hover:bg-[#547792] hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#EAE0CF] bg-[#213448] hover:bg-[#486B85] hover:text-white rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <FileSearch className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Ekstrak SPO</span>
               </button>
 
               {/* Pemilih Template Desain (Default vs New Gen) */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] sm:min-h-0 bg-white border border-[#547792]/55 hover:bg-[#EAE0CF]/30 rounded-lg transition-colors shrink-0">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] sm:min-h-0 bg-[#F8FAFC] border border-[#547792]/40 hover:border-[#213448]/60 rounded-lg transition-colors duration-200 shrink-0">
                 <LayoutTemplate className="w-3.5 h-3.5 text-[#3E5C73] shrink-0" aria-hidden="true" />
                 <select
                   aria-label="Template Desain"
                   data-testid="template-style-select"
                   value={templateStyle}
                   onChange={(e) => setTemplateStyle(parseTemplateStyle(e.target.value))}
-                  className="text-xs font-semibold text-[#213448] bg-transparent rounded focus-visible:outline-2 focus-visible:outline-[#213448] cursor-pointer pr-0.5"
+                  className="text-xs font-semibold text-[#1B2B3C] bg-transparent rounded focus-visible:outline-2 focus-visible:outline-[#213448] cursor-pointer pr-0.5"
                 >
                   <option value="default">Default</option>
                   <option value="newgen">New Gen</option>
@@ -691,18 +691,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setIsResetConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#547792]/55 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#1B2B3C] bg-white hover:bg-[#F8FAFC] border border-[#547792]/40 rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <RotateCcw className="w-3.5 h-3.5 text-[#3E5C73]" aria-hidden="true" />
                 <span>Reset Form</span>
               </button>
 
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/30 border border-[#547792]/55 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#1B2B3C] bg-white hover:bg-[#F8FAFC] border border-[#547792]/40 rounded-lg transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                <Printer className="w-3.5 h-3.5 text-[#3E5C73]" aria-hidden="true" />
                 <span>Cetak Printer</span>
               </button>
 
@@ -710,7 +710,7 @@ export default function App() {
                 type="button"
                 onClick={handleDownloadPdfClick}
                 data-testid="topbar-download-pdf-btn"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-white bg-[#486B85] hover:bg-[#213448] rounded-lg shadow-xs transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
@@ -727,10 +727,11 @@ export default function App() {
         {toastMessage && (
           <div
             role="status"
+            aria-live="polite"
             data-testid="app-toast"
-            className="no-print fixed bottom-5 right-5 z-40 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#213448] text-[#EAE0CF] text-xs font-medium shadow-lg border border-[#547792]"
+            className="no-print fixed bottom-5 right-5 z-40 max-w-[calc(100vw-2.5rem)] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#1B2B3C] text-[#EAE0CF] text-xs font-medium shadow-lg border border-[#547792]/60"
           >
-            <CheckCircle2 className="w-4 h-4 text-[#94B4C1] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
             <span>{toastMessage}</span>
           </div>
         )}
@@ -854,7 +855,7 @@ export default function App() {
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                   {/* Panel Kiri: Form Pengaturan & Input */}
                   <div
-                    className={`no-print xl:col-span-5 ${
+                    className={`no-print min-w-0 xl:col-span-5 ${
                       mobileTab === 'FORM' ? 'block' : 'hidden xl:block'
                     }`}
                   >
@@ -877,7 +878,7 @@ export default function App() {
 
                   {/* Panel Kanan: Live Preview Kertas A4 (Kertas putih #FFFFFF di dalam bingkai #EAE0CF/35) */}
                   <div
-                    className={`xl:col-span-7 ${
+                    className={`min-w-0 xl:col-span-7 ${
                       mobileTab === 'PREVIEW' ? 'block' : 'hidden xl:block'
                     }`}
                   >
