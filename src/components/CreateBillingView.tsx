@@ -16,6 +16,7 @@ import { getClientBadgeMeta } from '../utils/clientBadge';
 import {
   calculateBillingGrandTotal,
   DEFAULT_BILLING_RECIPIENT,
+  formatBillingDateDmy,
   formatIndonesianDate,
   generateAndDownloadBillingPdf,
   getBillingDocumentTitle,
@@ -482,7 +483,10 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
                       const isBilled = hasBillingStatus(record.statusTagihan);
                       const displayModel = getRecordDisplayModel(record);
                       const displayNoSpo = getRecordDisplayNoSpo(record);
-                      const displayTanggalSpo = getRecordDisplayTanggalSpo(record);
+                      const rawTanggalSpo = getRecordDisplayTanggalSpo(record);
+                      const displayTanggalSpo = rawTanggalSpo
+                        ? formatBillingDateDmy(rawTanggalSpo)
+                        : '';
 
                       return (
                         <tr

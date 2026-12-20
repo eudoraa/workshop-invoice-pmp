@@ -26,6 +26,181 @@ const INDONESIAN_MONTHS = [
   'Desember',
 ] as const;
 
+const MONTH_NAME_TO_NUMBER: Record<string, number> = {
+  januari: 1,
+  jan: 1,
+  january: 1,
+  februari: 2,
+  feb: 2,
+  february: 2,
+  maret: 3,
+  mar: 3,
+  march: 3,
+  april: 4,
+  apr: 4,
+  mei: 5,
+  may: 5,
+  juni: 6,
+  jun: 6,
+  june: 6,
+  juli: 7,
+  jul: 7,
+  july: 7,
+  agustus: 8,
+  agu: 8,
+  agt: 8,
+  aug: 8,
+  august: 8,
+  september: 9,
+  sep: 9,
+  sept: 9,
+  oktober: 10,
+  okt: 10,
+  oct: 10,
+  october: 10,
+  november: 11,
+  nov: 11,
+  desember: 12,
+  des: 12,
+  dec: 12,
+  december: 12,
+};
+
+export interface ParsedCalendarDate {
+  day: number;
+  month: number;
+  year: number;
+}
+
+function buildValidCalendarDate(
+  day: number,
+  month: number,
+  year: number
+): ParsedCalendarDate | null {
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    year < 1900 ||
+    year > 2200 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return null;
+  }
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { day, month, year };
+}
+
+/**
+ * Parses common Indonesian, English, numeric, and ISO date strings into calendar date parts.
+ */
+export function parseFlexibleDateParts(
+  raw?: string | null
+): ParsedCalendarDate | null {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed || trimmed === '-') {
+    return null;
+  }
+
+  // 1. DD/MM/YYYY, D/M/YYYY, DD-MM-YYYY, DD.MM.YYYY
+  const dmyMatch = trimmed.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  if (dmyMatch) {
+    const first = Number(dmyMatch[1]);
+    const second = Number(dmyMatch[2]);
+    const year = Number(dmyMatch[3]);
+    if (second > 12 && first <= 12) {
+      return buildValidCalendarDate(second, first, year);
+    }
+    return buildValidCalendarDate(first, second, year);
+  }
+
+  // 2. YYYY-MM-DD or YYYY/MM/DD
+  const ymdMatch = trimmed.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/);
+  if (ymdMatch) {
+    return buildValidCalendarDate(
+      Number(ymdMatch[3]),
+      Number(ymdMatch[2]),
+      Number(ymdMatch[1])
+    );
+  }
+
+  // 3. ISO timestamp (normalize in UTC+7 / Asia/Jakarta so midnight WIB never shifts a day)
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    const dt = new Date(trimmed);
+    if (!Number.isNaN(dt.getTime())) {
+      const wib = new Date(dt.getTime() + 7 * 60 * 60 * 1000);
+      return buildValidCalendarDate(
+        wib.getUTCDate(),
+        wib.getUTCMonth() + 1,
+        wib.getUTCFullYear()
+      );
+    }
+  }
+
+  // 4. Named month formats: "18 Desember 2026", "Sabtu, 18 Desember 2026", "6 Des 2026"
+  const namedDmyMatch = trimmed.match(
+    /^(?:[A-Za-z]+,\s*)?(\d{1,2})[\s\/-]+([A-Za-z]+)\.?[\s\/-]+(\d{4})$/
+  );
+  if (namedDmyMatch) {
+    const day = Number(namedDmyMatch[1]);
+    const monthKey = namedDmyMatch[2].toLowerCase();
+    const month = MONTH_NAME_TO_NUMBER[monthKey];
+    const year = Number(namedDmyMatch[3]);
+    if (month) {
+      return buildValidCalendarDate(day, month, year);
+    }
+  }
+
+  // 5. English named month format: "December 18, 2026"
+  const namedMdyMatch = trimmed.match(/^([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (namedMdyMatch) {
+    const monthKey = namedMdyMatch[1].toLowerCase();
+    const month = MONTH_NAME_TO_NUMBER[monthKey];
+    const day = Number(namedMdyMatch[2]);
+    const year = Number(namedMdyMatch[3]);
+    if (month) {
+      return buildValidCalendarDate(day, month, year);
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Formats a date string into numeric DD/MM/YYYY format (e.g., "18 Desember 2026" -> "18/12/2026").
+ * Returns the trimmed input if unparseable, or "-" when empty.
+ */
+export function formatBillingDateDmy(raw?: string | null): string {
+  const parts = parseFlexibleDateParts(raw);
+  if (parts) {
+    const dd = String(parts.day).padStart(2, '0');
+    const mm = String(parts.month).padStart(2, '0');
+    return `${dd}/${mm}/${parts.year}`;
+  }
+  const trimmed = String(raw ?? '').trim();
+  return trimmed || '-';
+}
+
+/**
+ * Parses a date string into a UTC midnight Date object suitable for ExcelJS cells
+ * so Excel serial dates never shift due to local timezone offsets.
+ */
+export function parseBillingDateToExcelUtcDate(raw?: string | null): Date | null {
+  const parts = parseFlexibleDateParts(raw);
+  if (!parts) return null;
+  return new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+}
+
 export const DEFAULT_BILLING_RECIPIENT = 'Adi Bram Suryana';
 
 export const BILLING_COMPANY_HEADER = {
@@ -141,7 +316,7 @@ export function buildBillingPdfRows(records: SavedInvoiceRecord[]): BillingPdfRo
 
     return {
       no: String(index + 1),
-      tanggal: tanggalSpo || tanggalFallback,
+      tanggal: formatBillingDateDmy(tanggalSpo || tanggalFallback),
       noSpo: realNoSpo,
       noInvoice: (rec.noInvoice || '-').trim() || '-',
       jenisMobil: realModel.toUpperCase(),

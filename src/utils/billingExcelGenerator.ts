@@ -3,8 +3,10 @@ import { SavedInvoiceRecord } from '../types/invoice';
 import {
   BILLING_COMPANY_HEADER,
   DEFAULT_BILLING_RECIPIENT,
+  formatBillingDateDmy,
   formatIndonesianDate,
   getBillingDocumentTitle,
+  parseBillingDateToExcelUtcDate,
   resolveBillingClientGroup,
   sanitizeTagihanNumber,
 } from './billingPdfGenerator';
@@ -17,11 +19,13 @@ import {
 } from './invoiceStorage';
 
 export const BILLING_EXCEL_SHEET_NAME = 'Rekap Tagihan';
+export const BILLING_EXCEL_DATE_FORMAT = 'dd/mm/yyyy';
 export const BILLING_EXCEL_CURRENCY_FORMAT = '"Rp" #,##0';
 
 export interface BillingExcelRowData {
   no: number;
   tanggalSpo: string;
+  tanggalSpoDate: Date | null;
   noSpo: string;
   noInvoice: string;
   jenisMobil: string;
@@ -98,8 +102,10 @@ function resolveNumericSubtotals(rec: SavedInvoiceRecord): {
 export function buildBillingExcelRows(records: SavedInvoiceRecord[]): BillingExcelRowData[] {
   const sortedRecords = sortRecordsByNoInvoiceAsc(records);
   return sortedRecords.map((rec, index) => {
-    const tanggalSpo =
-      getRecordDisplayTanggalSpo(rec) || (rec.tanggalInvoice || '-').trim() || '-';
+    const rawTanggal =
+      getRecordDisplayTanggalSpo(rec) || (rec.tanggalInvoice || '').trim() || '-';
+    const tanggalSpo = formatBillingDateDmy(rawTanggal);
+    const tanggalSpoDate = parseBillingDateToExcelUtcDate(rawTanggal);
     const noSpo = getRecordDisplayNoSpo(rec);
     const jenisMobil = getRecordDisplayModel(rec).toUpperCase();
     const noPolisi = ((rec.noPolisi || '-').trim() || '-').toUpperCase();
@@ -108,6 +114,7 @@ export function buildBillingExcelRows(records: SavedInvoiceRecord[]): BillingExc
     return {
       no: index + 1,
       tanggalSpo,
+      tanggalSpoDate,
       noSpo,
       noInvoice: (rec.noInvoice || '-').trim() || '-',
       jenisMobil,
@@ -273,9 +280,9 @@ export function buildBillingExcelWorkbook(
     sumPart += item.sparepart;
     sumGrand += item.totalTagihan;
 
-    const values: (string | number)[] = [
+    const values: (string | number | Date)[] = [
       item.no,
-      item.tanggalSpo,
+      item.tanggalSpoDate ?? item.tanggalSpo,
       item.noSpo,
       item.noInvoice,
       item.jenisMobil,
@@ -291,7 +298,12 @@ export function buildBillingExcelWorkbook(
       cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF0F172A' } };
       cell.border = THIN_BORDER_CELL;
 
-      if (colIdx === 0 || colIdx === 1 || colIdx === 3 || colIdx === 5) {
+      if (colIdx === 1) {
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        if (val instanceof Date) {
+          cell.numFmt = BILLING_EXCEL_DATE_FORMAT;
+        }
+      } else if (colIdx === 0 || colIdx === 3 || colIdx === 5) {
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
       } else if (colIdx >= 6) {
         cell.alignment = { horizontal: 'right', vertical: 'middle' };

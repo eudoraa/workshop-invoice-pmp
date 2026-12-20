@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import {
   BILLING_EXCEL_CURRENCY_FORMAT,
+  BILLING_EXCEL_DATE_FORMAT,
   BILLING_EXCEL_SHEET_NAME,
   buildBillingExcelRows,
   buildBillingExcelWorkbook,
@@ -96,12 +97,30 @@ test('buildBillingExcelRows sorts ascending by noInvoice and recovers real SPO, 
   assert.equal(rows[1].no, 2);
   assert.equal(rows[1].noInvoice, 'PMP20262196');
   assert.equal(rows[1].tanggalSpo, '05/12/2026');
+  assert.ok(rows[1].tanggalSpoDate instanceof Date);
+  assert.equal(rows[1].tanggalSpoDate.getUTCFullYear(), 2026);
+  assert.equal(rows[1].tanggalSpoDate.getUTCMonth(), 11);
+  assert.equal(rows[1].tanggalSpoDate.getUTCDate(), 5);
   assert.equal(rows[1].noSpo, 'PO-SMB-2612-001099');
   assert.equal(rows[1].jenisMobil, 'DAIHATSU SIGRA 1.2 R');
   assert.equal(rows[1].noPolisi, 'B9999XYZ');
   assert.equal(rows[1].jasa, 250000);
   assert.equal(rows[1].sparepart, 500000);
   assert.equal(rows[1].totalTagihan, 750000);
+
+  // Verify Indonesian date fallback from tanggalInvoice produces DD/MM/YYYY + UTC Date
+  const fallbackRec = createSampleRecord({
+    id: 'INV-3',
+    noInvoice: 'PMP20262198',
+    tanggalSpo: '',
+    tanggalInvoice: '18 Desember 2026',
+  });
+  const [fallbackRow] = buildBillingExcelRows([fallbackRec]);
+  assert.equal(fallbackRow.tanggalSpo, '18/12/2026');
+  assert.ok(fallbackRow.tanggalSpoDate instanceof Date);
+  assert.equal(fallbackRow.tanggalSpoDate.getUTCFullYear(), 2026);
+  assert.equal(fallbackRow.tanggalSpoDate.getUTCMonth(), 11);
+  assert.equal(fallbackRow.tanggalSpoDate.getUTCDate(), 18);
 });
 
 test('buildBillingExcelWorkbook generates valid styled .xlsx with active SUM formulas, Rupiah numFmt, and aligned signature block', async () => {
@@ -111,6 +130,8 @@ test('buildBillingExcelWorkbook generates valid styled .xlsx with active SUM for
       noInvoice: 'PMP20262197',
       noSpo: 'PO-SMB-2612-001003',
       noPolisi: 'B3333SMB',
+      tanggalSpo: '',
+      tanggalInvoice: '18 Desember 2026',
       subTotalJasa: 200000,
       subTotalPart: 450000,
       grandTotal: 650000,
@@ -120,6 +141,7 @@ test('buildBillingExcelWorkbook generates valid styled .xlsx with active SUM for
       noInvoice: 'PMP20262195',
       noSpo: 'PO-SMB-2612-001001',
       noPolisi: 'B1111SMB',
+      tanggalSpo: '04/12/2026',
       subTotalJasa: 150000,
       subTotalPart: 350000,
       grandTotal: 500000,
@@ -174,14 +196,26 @@ test('buildBillingExcelWorkbook generates valid styled .xlsx with active SUM for
     assert.ok(cell.border?.top && cell.border?.bottom && cell.border?.left && cell.border?.right);
   });
 
-  // Row 8 & 9 Ascending Data + Numeric Types + Currency Format
+  // Row 8 & 9 Ascending Data + Native Date Format + Numeric Types + Currency Format
   assert.equal(sheet.getCell('A8').value, 1);
+  const b8Val = sheet.getCell('B8').value;
+  assert.ok(b8Val instanceof Date, 'B8 must be a native Excel Date');
+  assert.equal(b8Val.getUTCFullYear(), 2026);
+  assert.equal(b8Val.getUTCMonth(), 11);
+  assert.equal(b8Val.getUTCDate(), 4);
+  assert.equal(sheet.getCell('B8').numFmt, BILLING_EXCEL_DATE_FORMAT);
   assert.equal(sheet.getCell('D8').value, 'PMP20262195');
   assert.equal(sheet.getCell('G8').value, 150000);
   assert.equal(typeof sheet.getCell('G8').value, 'number');
   assert.equal(sheet.getCell('G8').numFmt, BILLING_EXCEL_CURRENCY_FORMAT);
 
   assert.equal(sheet.getCell('A9').value, 2);
+  const b9Val = sheet.getCell('B9').value;
+  assert.ok(b9Val instanceof Date, 'B9 must be a native Excel Date');
+  assert.equal(b9Val.getUTCFullYear(), 2026);
+  assert.equal(b9Val.getUTCMonth(), 11);
+  assert.equal(b9Val.getUTCDate(), 18);
+  assert.equal(sheet.getCell('B9').numFmt, BILLING_EXCEL_DATE_FORMAT);
   assert.equal(sheet.getCell('D9').value, 'PMP20262197');
   assert.equal(sheet.getCell('I9').value, 650000);
   assert.equal(sheet.getCell('I9').numFmt, BILLING_EXCEL_CURRENCY_FORMAT);
@@ -215,4 +249,20 @@ test('buildBillingExcelWorkbook generates valid styled .xlsx with active SUM for
     assert.ok(width >= 6, `Column ${colIdx} width (${width}) should be auto-sized`);
   }
   assert.ok((sheet.getColumn(9).width ?? 0) >= 20, 'TOTAL TAGIHAN column width must prevent ###');
+});
+
+test('buildBillingExcelWorkbook writes "-" safely when Tanggal SPO and Tanggal Invoice are empty', async () => {
+  const emptyDateRecord = createSampleRecord({
+    id: 'INV-EMPTY',
+    tanggalSpo: '',
+    tanggalInvoice: '-',
+  });
+  const built = buildBillingExcelWorkbook([emptyDateRecord], '95', '18 Desember 2026');
+  const rawBuffer = await built.workbook.xlsx.writeBuffer();
+  const reloaded = new ExcelJS.Workbook();
+  await reloaded.xlsx.load(rawBuffer);
+  const sheet = reloaded.getWorksheet(BILLING_EXCEL_SHEET_NAME);
+  assert.ok(sheet);
+  assert.equal(sheet.getCell('B8').value, '-');
+  assert.equal(sheet.getCell('G12').value, 'Jakarta, 18 Desember 2026');
 });

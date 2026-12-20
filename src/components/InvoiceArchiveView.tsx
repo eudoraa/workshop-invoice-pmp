@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { ClientPresetId, SavedInvoiceRecord } from '../types/invoice';
+import { formatBillingDateDmy } from '../utils/billingPdfGenerator';
 import { getClientBadgeMeta } from '../utils/clientBadge';
 import { BillingRecapGroup, groupBilledRecaps } from '../utils/dashboardLogic';
 import { formatCurrencyComma } from '../utils/invoiceLogic';
@@ -712,7 +713,10 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                     const isBilled = hasBillingStatus(record.statusTagihan);
                     const displayModel = getRecordDisplayModel(record);
                     const displayNoSpo = getRecordDisplayNoSpo(record);
-                    const displayTanggalSpo = getRecordDisplayTanggalSpo(record);
+                    const rawTanggalSpo = getRecordDisplayTanggalSpo(record);
+                    const displayTanggalSpo = rawTanggalSpo
+                      ? formatBillingDateDmy(rawTanggalSpo)
+                      : '';
 
                     return (
                       <tr
@@ -1099,8 +1103,9 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                 </thead>
                 <tbody className="divide-y divide-[#94B4C1]/25 text-xs">
                   {detailRecap.records.map((rec, index) => {
-                    const tanggalSpo =
-                      getRecordDisplayTanggalSpo(rec) || rec.tanggalInvoice || '-';
+                    const tanggalSpo = formatBillingDateDmy(
+                      getRecordDisplayTanggalSpo(rec) || rec.tanggalInvoice
+                    );
                     const noSpo = getRecordDisplayNoSpo(rec);
                     const model = getRecordDisplayModel(rec).toUpperCase();
                     return (

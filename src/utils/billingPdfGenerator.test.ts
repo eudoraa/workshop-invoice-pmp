@@ -6,9 +6,11 @@ import {
   buildBillingPdfRows,
   calculateBillingGrandTotal,
   createBillingPdfDocument,
+  formatBillingDateDmy,
   formatIndonesianDate,
   getBillingDocumentTitle,
   getBillingPdfFilename,
+  parseBillingDateToExcelUtcDate,
   resolveBillingClientGroup,
   sanitizeTagihanNumber,
 } from './billingPdfGenerator';
@@ -24,6 +26,34 @@ test('formatIndonesianDate formats dates in Indonesian month names', () => {
   assert.equal(formatIndonesianDate(new Date(2026, 11, 6)), '6 Desember 2026');
   assert.equal(formatIndonesianDate(new Date(2026, 0, 15)), '15 Januari 2026');
   assert.equal(formatIndonesianDate(new Date(2026, 7, 17)), '17 Agustus 2026');
+});
+
+test('formatBillingDateDmy and parseBillingDateToExcelUtcDate normalize Indonesian, numeric, and ISO dates', () => {
+  assert.equal(formatBillingDateDmy('18 Desember 2026'), '18/12/2026');
+  assert.equal(formatBillingDateDmy('6 Desember 2026'), '06/12/2026');
+  assert.equal(formatBillingDateDmy('6 Des 2026'), '06/12/2026');
+  assert.equal(formatBillingDateDmy('2026-12-18'), '18/12/2026');
+  assert.equal(formatBillingDateDmy('2026-12-17T17:00:00.000Z'), '18/12/2026');
+  assert.equal(formatBillingDateDmy('2026-12-18T00:00:00.000Z'), '18/12/2026');
+  assert.equal(formatBillingDateDmy('6/12/2026'), '06/12/2026');
+  assert.equal(formatBillingDateDmy('18-12-2026'), '18/12/2026');
+  assert.equal(formatBillingDateDmy(''), '-');
+  assert.equal(formatBillingDateDmy('-'), '-');
+
+  const utcFromIndo = parseBillingDateToExcelUtcDate('18 Desember 2026');
+  assert.ok(utcFromIndo instanceof Date);
+  assert.equal(utcFromIndo.getUTCFullYear(), 2026);
+  assert.equal(utcFromIndo.getUTCMonth(), 11);
+  assert.equal(utcFromIndo.getUTCDate(), 18);
+
+  const utcFromWibMidnight = parseBillingDateToExcelUtcDate('2026-12-17T17:00:00.000Z');
+  assert.ok(utcFromWibMidnight instanceof Date);
+  assert.equal(utcFromWibMidnight.getUTCFullYear(), 2026);
+  assert.equal(utcFromWibMidnight.getUTCMonth(), 11);
+  assert.equal(utcFromWibMidnight.getUTCDate(), 18);
+
+  assert.equal(parseBillingDateToExcelUtcDate(''), null);
+  assert.equal(parseBillingDateToExcelUtcDate('-'), null);
 });
 
 test('resolveBillingClientGroup, filename, and document title match GoFleet, OLXMobbi, and mixed rules', () => {
@@ -117,6 +147,27 @@ test('buildBillingPdfRows sorts ascending by noInvoice and uses Tanggal SPO, aut
   assert.equal(rows[1].jenisMobil, 'TOYOTA CALYA 1.2 G');
   assert.equal(rows[1].noPolisi, 'B1415DOL');
   assert.equal(rows[1].jumlahFormatted, '240,000');
+
+  // Verify Indonesian long dates in both tanggalSpo and tanggalInvoice fallback convert to DD/MM/YYYY
+  const indoSpoRecord: SavedInvoiceRecord = {
+    ...sampleRecordA,
+    id: 'INV-130',
+    noInvoice: 'PMP20266980',
+    tanggalSpo: '18 Desember 2026',
+    tanggalInvoice: '19 Desember 2026',
+    payloadJson: '{}',
+  };
+  const fallbackInvoiceDateRecord: SavedInvoiceRecord = {
+    ...sampleRecordA,
+    id: 'INV-131',
+    noInvoice: 'PMP20266981',
+    tanggalSpo: '',
+    tanggalInvoice: '18 Desember 2026',
+    payloadJson: '{}',
+  };
+  const dmyRows = buildBillingPdfRows([fallbackInvoiceDateRecord, indoSpoRecord]);
+  assert.equal(dmyRows[0].tanggal, '18/12/2026');
+  assert.equal(dmyRows[1].tanggal, '18/12/2026');
 });
 
 test('createBillingPdfDocument fits 21 transaction rows + header + TOTAL + spacious 24mm 2-column signature block on 1 single A4 page', () => {
