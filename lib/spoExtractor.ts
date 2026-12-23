@@ -1,5 +1,5 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
-import { sanitizeOlxItemDescription } from '../src/utils/spoParser';
+import { sanitizeOlxItemDescription } from '../src/utils/spoParser.js';
 
 export const SPO_SYSTEM_INSTRUCTION = `Anda adalah sistem ekstraksi dokumen SPO (Surat Perintah Order / Purchase Order) bengkel resmi CV PERKASA MANDIRI PUTRA.
 Tugas Anda adalah mengekstrak data dari dokumen SPO GoFleet (PT SOLUSI MOBILITAS BANGSA) atau SPO OLXMobbi (PT. SERASI MITRA MOBIL) menjadi struktur JSON yang presisi.

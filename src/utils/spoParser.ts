@@ -1,4 +1,4 @@
-import { ClientPresetId, SpoExtractedItem, SpoExtractionResult } from '../types/invoice';
+import type { ClientPresetId, SpoExtractedItem, SpoExtractionResult } from '../types/invoice';
 
 const SERVICE_KEYWORDS_REGEX =
   /\b(JASA|SERVICE|SERVIS|SPOORING|BALANCING|TUNE\s*UP|PERBAIKAN|ONGKOS|LABOR|PASANG|BONGKAR|OVERHAUL|INSTALL|INSTALASI|KURAS|FLUSHING|SCANNER|SCANNING|KALIBRASI|PENGGANTIAN\s+JASA|PERGANTIAN\s+OLI\s+MESIN)\b/i;

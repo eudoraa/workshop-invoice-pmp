@@ -1,5 +1,5 @@
-import { extractSpoWithGemini } from '../lib/spoExtractor';
-import { verifySupabaseRequestAuth } from '../lib/verifySupabaseAuth';
+import { extractSpoWithGemini } from '../lib/spoExtractor.js';
+import { verifySupabaseRequestAuth } from '../lib/verifySupabaseAuth.js';
 
 interface VercelRequestLike {
   method?: string;

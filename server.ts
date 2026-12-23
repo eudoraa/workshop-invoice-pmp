@@ -2,8 +2,8 @@ import 'dotenv/config';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { extractSpoWithGemini } from './lib/spoExtractor';
-import { verifySupabaseRequestAuth } from './lib/verifySupabaseAuth';
+import { extractSpoWithGemini } from './lib/spoExtractor.js';
+import { verifySupabaseRequestAuth } from './lib/verifySupabaseAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
