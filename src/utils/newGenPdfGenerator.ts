@@ -41,16 +41,13 @@ function drawVectorMailIcon(doc: jsPDF, x: number, y: number) {
   doc.line(x + 3.2, y + 0.3, x + 1.6, y + 1.5);
 }
 
-function drawNewGenKopHeader(
+export function drawNewGenKopBlock(
   doc: jsPDF,
   marginX: number,
   rightEdge: number,
-  companyName: string,
-  documentTitle: string,
-  categoryBadge: string
+  topY: number,
+  companyName: string
 ): number {
-  const topY = NEW_GEN_PDF_TOP_MARGIN_MM;
-
   // Left: PMP Logo (~20mm x 10mm) + Company Name & 2-line Address
   doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX, topY, 20, 10);
 
@@ -103,6 +100,25 @@ function drawNewGenKopHeader(
   doc.setDrawColor(...BORDER_STRONG);
   doc.setLineWidth(0.65);
   doc.line(marginX, kopLineY, rightEdge, kopLineY);
+
+  return kopLineY;
+}
+
+function drawNewGenKopHeader(
+  doc: jsPDF,
+  marginX: number,
+  rightEdge: number,
+  companyName: string,
+  documentTitle: string,
+  categoryBadge: string
+): number {
+  const kopLineY = drawNewGenKopBlock(
+    doc,
+    marginX,
+    rightEdge,
+    NEW_GEN_PDF_TOP_MARGIN_MM,
+    companyName
+  );
 
   // Document Title Row below Kop divider
   const titleY = kopLineY + 7.2;

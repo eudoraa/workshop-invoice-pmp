@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { jsPDF } from 'jspdf';
 import {
   BILLING_PDF_SIGNATURE_GAP_MM,
   BILLING_PDF_SIGNATURE_TOP_MARGIN_MM,
@@ -15,7 +16,7 @@ import {
   resolveBillingClientGroup,
   sanitizeTagihanNumber,
 } from './billingPdfGenerator';
-import { NEW_GEN_PDF_TOP_MARGIN_MM } from './newGenPdfGenerator';
+import { drawNewGenKopBlock, NEW_GEN_PDF_TOP_MARGIN_MM } from './newGenPdfGenerator';
 import { DEFAULT_INVOICE_PDF_TOP_MARGIN_MM } from './pdfGenerator';
 import { DEFAULT_PKB_PDF_TOP_MARGIN_MM } from './pkbPdfGenerator';
 import { SavedInvoiceRecord } from '../types/invoice';
@@ -179,6 +180,16 @@ test('all four PDF generators use 20mm top margin to prevent macOS letterhead cl
   assert.equal(NEW_GEN_PDF_TOP_MARGIN_MM, 20);
   assert.equal(DEFAULT_INVOICE_PDF_TOP_MARGIN_MM, 20);
   assert.equal(DEFAULT_PKB_PDF_TOP_MARGIN_MM, 20);
+
+  const probeDoc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const kopLineY = drawNewGenKopBlock(
+    probeDoc,
+    12,
+    198,
+    BILLING_PDF_TOP_MARGIN_MM,
+    'CV PERKASA MANDIRI PUTRA'
+  );
+  assert.equal(kopLineY, BILLING_PDF_TOP_MARGIN_MM + 15);
 });
 
 test('createBillingPdfDocument fits 21 transaction rows + header + TOTAL + spacious 24mm 2-column signature block on 1 single A4 page', () => {

@@ -1,13 +1,13 @@
 import { jsPDF } from 'jspdf';
-import { PMP_LOGO_BASE64 } from '../components/PmpMonogramLogo';
 import { SavedInvoiceRecord } from '../types/invoice';
 import { sortRecordsByNoInvoiceAsc } from './dashboardLogic';
-import { formatCurrencyComma } from './invoiceLogic';
+import { formatCurrencyComma, NEW_GEN_WORKSHOP_INFO } from './invoiceLogic';
 import {
   getRecordDisplayModel,
   getRecordDisplayNoSpo,
   getRecordDisplayTanggalSpo,
 } from './invoiceStorage';
+import { drawNewGenKopBlock } from './newGenPdfGenerator';
 
 export type BillingClientGroup = 'GOFLEET' | 'OLX' | 'MIXED';
 
@@ -383,35 +383,28 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
   const marginX = 12;
   const marginTop = BILLING_PDF_TOP_MARGIN_MM;
   const marginBottom = 8.5;
+  const rightEdge = pageWidth - marginX; // 198mm
   const contentWidth = pageWidth - marginX * 2; // 186mm
   const centerX = pageWidth / 2; // 105mm
 
+  // =========================================================================
+  // 1. KOP SURAT (DISAMAKAN 100% DENGAN INVOICE NEW GEN)
+  // =========================================================================
+  const kopLineY = drawNewGenKopBlock(
+    doc,
+    marginX,
+    rightEdge,
+    marginTop,
+    NEW_GEN_WORKSHOP_INFO.invoiceName
+  );
+  // Reset text & draw colors to crisp black for the recap title, table, and signatures
   doc.setTextColor(0, 0, 0);
   doc.setDrawColor(0, 0, 0);
 
   // =========================================================================
-  // 1. KOP SURAT KIRI ATAS (RINGKAS AGAR 21 BARIS + TTD LUAS MUAT 1 HALAMAN A4)
-  // =========================================================================
-  doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX, marginTop, 15, 7.5);
-
-  let y = marginTop + 10.2;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.2);
-  doc.text(BILLING_COMPANY_HEADER.name, marginX, y);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.2);
-  y += 3.1;
-  doc.text(BILLING_COMPANY_HEADER.addressLine1, marginX, y);
-  y += 3.0;
-  doc.text(BILLING_COMPANY_HEADER.addressLine2, marginX, y);
-  y += 3.0;
-  doc.text(BILLING_COMPANY_HEADER.phone, marginX, y);
-
-  // =========================================================================
   // 2. JUDUL TENGAH (BOLD)
   // =========================================================================
-  y += 5.8;
+  let y = kopLineY + 6.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.text(docTitle, centerX, y, { align: 'center' });
