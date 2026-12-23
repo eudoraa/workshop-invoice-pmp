@@ -11,6 +11,9 @@ import {
 } from './invoiceLogic';
 import { generateNewGenInvoicePdf } from './newGenPdfGenerator';
 
+export const DEFAULT_INVOICE_PDF_TOP_MARGIN_MM = 20;
+const DEFAULT_INVOICE_PDF_BOTTOM_MARGIN_MM = 18;
+
 /**
  * Generates and downloads a Native Vector A4 PDF Invoice using jsPDF with the official
  * PMP_LOGO_BASE64 image in the header and full vector text/lines throughout the document.
@@ -33,15 +36,16 @@ export function generateAndDownloadInvoicePdf(
   const pageWidth = 210;
   const pageHeight = 297;
   const marginX = 10;
+  const topMargin = DEFAULT_INVOICE_PDF_TOP_MARGIN_MM;
   const rightEdge = pageWidth - marginX; // 200mm
   const centerX = pageWidth / 2; // 105mm
 
-  let y = 9;
+  let y = topMargin;
 
   const ensureSpace = (neededMm: number) => {
-    if (y + neededMm > pageHeight - 12) {
+    if (y + neededMm > pageHeight - DEFAULT_INVOICE_PDF_BOTTOM_MARGIN_MM) {
       doc.addPage();
-      y = 10;
+      y = topMargin;
     }
   };
 
@@ -52,10 +56,10 @@ export function generateAndDownloadInvoicePdf(
   // 1. KOP SURAT (HEADER)
   // =========================================================================
   // Left Top: Official PMP Logo Image (proportional 2:1 ratio -> width 18mm, height 9mm)
-  doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX, 9, 18, 9);
+  doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX, topMargin, 18, 9);
 
-  // Workshop Identity directly under PMP Logo (starting at Y = 22)
-  let leftY = 22;
+  // Workshop Identity directly under PMP Logo
+  let leftY = topMargin + 13;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.text(WORKSHOP_INFO.name, marginX, leftY);
@@ -71,7 +75,7 @@ export function generateAndDownloadInvoicePdf(
 
   // Right Top: Kategori Pekerjaan, Email, NPWP (left-aligned inside right block)
   const rightBlockX = 136;
-  let rightY = 20;
+  let rightY = topMargin + 11;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.text((data.kategoriPekerjaan || '').toUpperCase(), rightBlockX, rightY);

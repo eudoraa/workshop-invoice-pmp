@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   BILLING_PDF_SIGNATURE_GAP_MM,
   BILLING_PDF_SIGNATURE_TOP_MARGIN_MM,
+  BILLING_PDF_TOP_MARGIN_MM,
   buildBillingPdfRows,
   calculateBillingGrandTotal,
   createBillingPdfDocument,
@@ -14,6 +15,9 @@ import {
   resolveBillingClientGroup,
   sanitizeTagihanNumber,
 } from './billingPdfGenerator';
+import { NEW_GEN_PDF_TOP_MARGIN_MM } from './newGenPdfGenerator';
+import { DEFAULT_INVOICE_PDF_TOP_MARGIN_MM } from './pdfGenerator';
+import { DEFAULT_PKB_PDF_TOP_MARGIN_MM } from './pkbPdfGenerator';
 import { SavedInvoiceRecord } from '../types/invoice';
 
 test('sanitizeTagihanNumber strips leading hashes and whitespace', () => {
@@ -168,6 +172,13 @@ test('buildBillingPdfRows sorts ascending by noInvoice and uses Tanggal SPO, aut
   const dmyRows = buildBillingPdfRows([fallbackInvoiceDateRecord, indoSpoRecord]);
   assert.equal(dmyRows[0].tanggal, '18/12/2026');
   assert.equal(dmyRows[1].tanggal, '18/12/2026');
+});
+
+test('all four PDF generators use 20mm top margin to prevent macOS letterhead clipping', () => {
+  assert.equal(BILLING_PDF_TOP_MARGIN_MM, 20);
+  assert.equal(NEW_GEN_PDF_TOP_MARGIN_MM, 20);
+  assert.equal(DEFAULT_INVOICE_PDF_TOP_MARGIN_MM, 20);
+  assert.equal(DEFAULT_PKB_PDF_TOP_MARGIN_MM, 20);
 });
 
 test('createBillingPdfDocument fits 21 transaction rows + header + TOTAL + spacious 24mm 2-column signature block on 1 single A4 page', () => {

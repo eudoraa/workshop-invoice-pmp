@@ -21,6 +21,9 @@ const BORDER_ROW = [226, 232, 240] as const; // #e2e8f0
 const BORDER_STRONG = [30, 41, 59] as const; // #1e293b
 const TINT = [248, 250, 252] as const; // #f8fafc
 
+export const NEW_GEN_PDF_TOP_MARGIN_MM = 20;
+const NEW_GEN_PDF_BOTTOM_MARGIN_MM = 18;
+
 function drawVectorPhoneIcon(doc: jsPDF, x: number, y: number) {
   doc.setDrawColor(...MUTED);
   doc.setLineWidth(0.32);
@@ -46,7 +49,7 @@ function drawNewGenKopHeader(
   documentTitle: string,
   categoryBadge: string
 ): number {
-  const topY = 9;
+  const topY = NEW_GEN_PDF_TOP_MARGIN_MM;
 
   // Left: PMP Logo (~20mm x 10mm) + Company Name & 2-line Address
   doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX, topY, 20, 10);
@@ -146,9 +149,9 @@ function drawNewGenSectionTable(
   const contentW = rightEdge - marginX; // 190mm
 
   const ensureSpace = (neededMm: number) => {
-    if (y + neededMm > pageHeight - 12) {
+    if (y + neededMm > pageHeight - NEW_GEN_PDF_BOTTOM_MARGIN_MM) {
       doc.addPage();
-      y = 10;
+      y = NEW_GEN_PDF_TOP_MARGIN_MM;
     }
   };
 
@@ -458,9 +461,9 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
   const colAmountRight = rightEdge - 2.5;
 
   if (data.enablePpn) {
-    if (y + 8 > pageHeight - 12) {
+    if (y + 8 > pageHeight - NEW_GEN_PDF_BOTTOM_MARGIN_MM) {
       doc.addPage();
-      y = 10;
+      y = NEW_GEN_PDF_TOP_MARGIN_MM;
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -477,9 +480,9 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
   }
 
   if (data.enablePph) {
-    if (y + 8 > pageHeight - 12) {
+    if (y + 8 > pageHeight - NEW_GEN_PDF_BOTTOM_MARGIN_MM) {
       doc.addPage();
-      y = 10;
+      y = NEW_GEN_PDF_TOP_MARGIN_MM;
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -498,9 +501,9 @@ export function generateNewGenInvoicePdf(data: InvoiceData): void {
   // =========================================================================
   // 5. FOOTER: DIVIDER TEGAS, INFORMASI BANK, KOTAK TOTAL, & TANDA TANGAN LUAS
   // =========================================================================
-  if (y + 62 > pageHeight - 12) {
+  if (y + 62 > pageHeight - NEW_GEN_PDF_BOTTOM_MARGIN_MM) {
     doc.addPage();
-    y = 10;
+    y = NEW_GEN_PDF_TOP_MARGIN_MM;
   }
 
   doc.setDrawColor(...BORDER_STRONG);
@@ -683,9 +686,9 @@ export function generateNewGenPkbPdf(data: PkbData): void {
   // =========================================================================
   // 4. KOTAK TOTAL PKB (TANPA BANK & TANPA TANDA TANGAN)
   // =========================================================================
-  if (y + 22 > pageHeight - 12) {
+  if (y + 22 > pageHeight - NEW_GEN_PDF_BOTTOM_MARGIN_MM) {
     doc.addPage();
-    y = 10;
+    y = NEW_GEN_PDF_TOP_MARGIN_MM;
   }
 
   doc.setDrawColor(...BORDER_STRONG);

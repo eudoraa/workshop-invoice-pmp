@@ -333,6 +333,7 @@ export interface GenerateBillingPdfOptions {
   namaPenerima: string;
 }
 
+export const BILLING_PDF_TOP_MARGIN_MM = 20;
 export const BILLING_PDF_SIGNATURE_TOP_MARGIN_MM = 5.5;
 export const BILLING_PDF_SIGNATURE_GAP_MM = 24;
 
@@ -380,7 +381,7 @@ export function createBillingPdfDocument(options: GenerateBillingPdfOptions): Cr
   const pageWidth = 210;
   const pageHeight = 297;
   const marginX = 12;
-  const marginTop = 8.5;
+  const marginTop = BILLING_PDF_TOP_MARGIN_MM;
   const marginBottom = 8.5;
   const contentWidth = pageWidth - marginX * 2; // 186mm
   const centerX = pageWidth / 2; // 105mm

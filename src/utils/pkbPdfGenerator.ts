@@ -9,6 +9,9 @@ import {
 } from './invoiceLogic';
 import { generateNewGenPkbPdf } from './newGenPdfGenerator';
 
+export const DEFAULT_PKB_PDF_TOP_MARGIN_MM = 20;
+const DEFAULT_PKB_PDF_BOTTOM_MARGIN_MM = 18;
+
 /**
  * Generates and downloads a 100% Native Vector A4 PDF for PKB (Perintah Kerja Bengkel)
  * using jsPDF, matching PKB_PMP6909_B1550DOC.pdf.
@@ -31,14 +34,15 @@ export function generatePkbPdf(
   const pageWidth = 210;
   const pageHeight = 297;
   const marginX = 10;
+  const topMargin = DEFAULT_PKB_PDF_TOP_MARGIN_MM;
   const rightEdge = pageWidth - marginX; // 200mm
 
-  let y = 9;
+  let y = topMargin;
 
   const ensureSpace = (neededMm: number) => {
-    if (y + neededMm > pageHeight - 12) {
+    if (y + neededMm > pageHeight - DEFAULT_PKB_PDF_BOTTOM_MARGIN_MM) {
       doc.addPage();
-      y = 10;
+      y = topMargin;
     }
   };
 
@@ -49,28 +53,28 @@ export function generatePkbPdf(
   // 1. KOP SURAT PKB
   // =========================================================================
   // Left: Larger PMP Logo (width 34mm, height 17mm)
-  doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX + 2, 9, 34, 17);
+  doc.addImage(PMP_LOGO_BASE64, 'PNG', marginX + 2, topMargin, 34, 17);
 
   // Workshop identity side-by-side to the right of PMP Logo
   const identityX = marginX + 39;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
-  doc.text(PKB_WORKSHOP_INFO.name, identityX, 13.5);
+  doc.text(PKB_WORKSHOP_INFO.name, identityX, topMargin + 4.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(PKB_WORKSHOP_INFO.addressLine1, identityX, 18.5);
-  doc.text(PKB_WORKSHOP_INFO.addressLine2, identityX, 23);
+  doc.text(PKB_WORKSHOP_INFO.addressLine1, identityX, topMargin + 9.5);
+  doc.text(PKB_WORKSHOP_INFO.addressLine2, identityX, topMargin + 14);
 
   // Right Top: Perintah Kerja Bengkel / Service (centered on right block)
   const rightTitleCenterX = rightEdge - 24;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
-  doc.text(PKB_WORKSHOP_INFO.titleLine1, rightTitleCenterX, 16, { align: 'center' });
-  doc.text(PKB_WORKSHOP_INFO.titleLine2, rightTitleCenterX, 20.5, { align: 'center' });
+  doc.text(PKB_WORKSHOP_INFO.titleLine1, rightTitleCenterX, topMargin + 7, { align: 'center' });
+  doc.text(PKB_WORKSHOP_INFO.titleLine2, rightTitleCenterX, topMargin + 11.5, { align: 'center' });
 
   // Horizontal divider line directly below Kop Surat
-  y = 28.5;
+  y = topMargin + 19.5;
   doc.setLineWidth(0.35);
   doc.line(marginX, y, rightEdge, y);
 
