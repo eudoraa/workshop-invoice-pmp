@@ -283,14 +283,14 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
       setDeleteTarget(null);
     } catch (err: unknown) {
       setDeleteError(
-        err instanceof Error ? err.message : 'Gagal menghapus data dari Google Sheets.'
+        err instanceof Error ? err.message : 'Gagal menghapus data dari Arsip Cloud.'
       );
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const isConfigured = activeConfig.source !== 'none';
+  const isConfigured = true;
 
   return (
     <div className="space-y-5 max-w-[1400px] mx-auto" data-testid="invoice-archive-view">
@@ -368,16 +368,6 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
           </button>
-
-          <button
-            type="button"
-            onClick={handleOpenSettings}
-            data-testid="archive-settings-btn"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Pengaturan URL Sheets</span>
-          </button>
         </div>
       </div>
 
@@ -399,13 +389,6 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
               className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-white border border-red-300 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
             >
               Coba Lagi
-            </button>
-            <button
-              type="button"
-              onClick={handleOpenSettings}
-              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#213448] hover:bg-[#547792] rounded-lg transition-colors cursor-pointer"
-            >
-              Cek URL Sheets
             </button>
           </div>
         </div>
@@ -436,11 +419,7 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
           <div className="text-xs text-[#3E5C73]">
             {activeViewMode === 'RECAPS'
               ? 'Otomatis dikelompokkan berdasarkan nomor tagihan (terbaru di atas)'
-              : activeConfig.source === 'env'
-              ? 'Terhubung via Environment Variable'
-              : activeConfig.source === 'localStorage'
-              ? 'Terhubung via URL Web App Browser'
-              : 'Google Sheets belum terhubung'}
+              : 'Tersinkronisasi otomatis via Database Cloud Supabase'}
           </div>
         </div>
 
@@ -1328,8 +1307,8 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
             <p className="text-xs text-[#3E5C73] mt-2 leading-relaxed">
               Dokumen{' '}
               <strong className="font-mono text-[#213448]">{deleteTarget.noInvoice}</strong> (
-              {deleteTarget.noPolisi} · {deleteTarget.klien}) akan dihapus permanen dari Google
-              Sheets.
+              {deleteTarget.noPolisi} · {deleteTarget.klien}) akan dihapus permanen dari Arsip
+              Cloud.
             </p>
             {deleteError && (
               <div className="mt-3 p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">

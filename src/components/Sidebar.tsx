@@ -6,11 +6,15 @@ import {
   FileCheck2,
   FileText,
   LayoutDashboard,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  ShieldCheck,
+  UserCircle,
   Wrench,
   X,
 } from 'lucide-react';
+import { UserProfile } from '../types/auth';
 import { ActivePage, SheetsConnectionStatus } from '../types/invoice';
 
 interface SidebarProps {
@@ -26,7 +30,10 @@ interface SidebarProps {
   activeClientName: string;
   archivedCount: number;
   sheetsStatus: SheetsConnectionStatus;
-  onOpenSheetsSettings: () => void;
+  currentUser: UserProfile;
+  adminBadgeCount?: number;
+  onSignOut: () => void;
+  onRefreshCloud: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -42,9 +49,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeClientName,
   archivedCount,
   sheetsStatus,
-  onOpenSheetsSettings,
+  currentUser,
+  adminBadgeCount = 0,
+  onSignOut,
+  onRefreshCloud,
 }) => {
-  const isSheetsOk = sheetsStatus === 'ok';
+  const isCloudOk = sheetsStatus === 'ok';
+  const isAdmin = currentUser.role === 'admin';
 
   useEffect(() => {
     if (!isMobileDrawerOpen) return;
@@ -322,18 +333,116 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
             </button>
           </div>
+
+          {/* Section 3: AKUN & SISTEM */}
+          <div className="pt-3.5 border-t border-white/10 space-y-1">
+            {expanded && (
+              <div className="px-3 mb-2 text-[10px] font-bold tracking-[0.08em] text-[#94B4C1] uppercase">
+                AKUN &amp; SISTEM
+              </div>
+            )}
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectPage('ADMIN_USERS');
+                  if (isMobile) onCloseMobileDrawer();
+                }}
+                title={expanded ? 'Manajemen User' : `Manajemen User (${adminBadgeCount})`}
+                aria-label="Manajemen User"
+                aria-current={activePage === 'ADMIN_USERS' ? 'page' : undefined}
+                data-testid={isMobile ? 'mobile-sidebar-admin-users' : 'sidebar-admin-users'}
+                className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
+                  expanded ? 'justify-between gap-2 px-3 py-2.5' : 'justify-center p-2.5'
+                } ${
+                  activePage === 'ADMIN_USERS'
+                    ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                    : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  {expanded && activePage === 'ADMIN_USERS' && (
+                    <span className="w-1 h-4 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {expanded && <span className="truncate">Manajemen User</span>}
+                </span>
+                {adminBadgeCount > 0 &&
+                  (expanded ? (
+                    <span className="px-2 py-0.5 text-[11px] font-mono font-bold tabular-nums rounded-md bg-amber-400 text-slate-950 shrink-0">
+                      {adminBadgeCount}
+                    </span>
+                  ) : (
+                    <span
+                      className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] leading-none font-mono font-bold tabular-nums flex items-center justify-center shadow-xs"
+                      aria-hidden="true"
+                    >
+                      {adminBadgeCount > 99 ? '99+' : adminBadgeCount}
+                    </span>
+                  ))}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                onSelectPage('PROFILE');
+                if (isMobile) onCloseMobileDrawer();
+              }}
+              title="Profil Saya"
+              aria-label="Profil Saya"
+              aria-current={activePage === 'PROFILE' ? 'page' : undefined}
+              data-testid={isMobile ? 'mobile-sidebar-profile' : 'sidebar-profile'}
+              className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
+                expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
+              } ${
+                activePage === 'PROFILE'
+                  ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              {expanded && activePage === 'PROFILE' && (
+                <span className="w-1 h-4 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+              )}
+              <UserCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {expanded && <span className="truncate">Profil Saya</span>}
+            </button>
+          </div>
         </nav>
       </div>
 
-      {/* Bottom Section: Preset Tujuan Aktif + Google Sheets Connection Status Pill */}
+      {/* Bottom Section: Preset Tujuan Aktif + User Card + Cloud Status Pill */}
       {expanded ? (
         <div className="p-3 space-y-2.5">
-          <div className="p-3.5 rounded-lg bg-[#182736] border border-[#94B4C1]/30">
-            <div className="text-[11px] font-medium text-[#94B4C1]">
+          <div className="p-3 rounded-lg bg-[#182736] border border-[#94B4C1]/30 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white truncate">{currentUser.fullName}</div>
+              <div className="text-[10px] text-[#94B4C1] font-mono truncate">
+                @{currentUser.username} · {isAdmin ? 'Admin' : 'User'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onSignOut();
+                if (isMobile) onCloseMobileDrawer();
+              }}
+              title="Keluar dari Akun"
+              aria-label="Keluar dari Akun"
+              data-testid={isMobile ? 'mobile-sidebar-logout-btn' : 'sidebar-logout-btn'}
+              className="p-2 rounded-lg text-slate-300 hover:text-red-300 hover:bg-red-500/15 transition-colors shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="p-3 rounded-lg bg-[#182736] border border-[#94B4C1]/25">
+            <div className="text-[10px] font-medium text-[#94B4C1]">
               Preset Tujuan Aktif
             </div>
             <div
-              className="mt-1 text-xs font-semibold text-[#EAE0CF] leading-snug break-words"
+              className="mt-1 text-[11px] font-semibold text-[#EAE0CF] leading-snug break-words"
               data-testid={isMobile ? 'mobile-sidebar-active-preset' : 'sidebar-active-preset'}
             >
               {activePage === 'PKB'
@@ -345,14 +454,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => {
-              onOpenSheetsSettings();
+              onRefreshCloud();
               if (isMobile) onCloseMobileDrawer();
             }}
             data-testid={isMobile ? 'mobile-sidebar-sheets-status' : 'sidebar-sheets-status'}
             title={
-              isSheetsOk
-                ? 'Google Sheets terhubung dan berhasil mengambil data'
-                : 'Google Sheets belum terhubung atau gagal mengambil data, klik untuk pengaturan'
+              isCloudOk
+                ? 'Database cloud Supabase terhubung. Klik untuk sinkronisasi ulang.'
+                : 'Koneksi cloud bermasalah. Klik untuk mencoba ulang.'
             }
             className="w-full flex items-center justify-between px-3 py-2 min-h-[44px] lg:min-h-0 rounded-lg bg-[#182736] hover:bg-[#1e3144] border border-[#94B4C1]/25 transition-colors cursor-pointer"
           >
@@ -361,23 +470,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${
-                isSheetsOk
+                isCloudOk
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
                   : 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isSheetsOk ? 'bg-emerald-400' : 'bg-amber-400'
+                  isCloudOk ? 'bg-emerald-400' : 'bg-amber-400'
                 }`}
                 aria-hidden="true"
               />
-              <span>{isSheetsOk ? 'Sheets: OK' : 'Sheets: Offline'}</span>
+              <span>{isCloudOk ? 'Cloud: OK' : 'Cloud: Offline'}</span>
             </span>
           </button>
         </div>
       ) : (
         <div className="p-2.5 mb-2 flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={onSignOut}
+            aria-label="Keluar dari Akun"
+            title={`Keluar (@${currentUser.username})`}
+            className="w-10 h-10 rounded-lg bg-[#182736] hover:bg-red-500/20 border border-[#94B4C1]/30 flex items-center justify-center text-slate-300 hover:text-red-300 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+          </button>
           <div
             className="w-10 h-10 rounded-lg bg-[#182736] border border-[#94B4C1]/30 flex items-center justify-center text-[11px] font-bold text-[#EAE0CF]"
             title={`Preset Tujuan Aktif: ${
@@ -390,16 +508,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <button
             type="button"
-            onClick={onOpenSheetsSettings}
-            aria-label={isSheetsOk ? 'Sheets: OK' : 'Sheets: Offline'}
-            title={isSheetsOk ? 'Sheets: OK' : 'Sheets: Offline'}
+            onClick={onRefreshCloud}
+            aria-label={isCloudOk ? 'Cloud: OK' : 'Cloud: Offline'}
+            title={isCloudOk ? 'Cloud: OK (Klik sinkronisasi)' : 'Cloud: Offline (Klik coba lagi)'}
             className={`w-10 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
-              isSheetsOk
+              isCloudOk
                 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
                 : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
             }`}
           >
-            {isSheetsOk ? 'OK' : 'OFF'}
+            {isCloudOk ? 'OK' : 'OFF'}
           </button>
         </div>
       )}

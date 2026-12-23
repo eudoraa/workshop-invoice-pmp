@@ -17,6 +17,7 @@ import {
   parseSpoTextLocally,
   sanitizeOlxItemDescription,
 } from '../utils/spoParser';
+import { getCurrentAccessToken } from '../utils/authService';
 
 interface SpoModalProps {
   isOpen: boolean;
@@ -90,9 +91,14 @@ export const SpoModal: React.FC<SpoModalProps> = ({
     setIsExtractingAi(true);
     setErrorMessage('');
     try {
+      const accessToken = await getCurrentAccessToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
       const response = await fetch('/api/extract-spo', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           rawText: textToProcess,
           fileBase64: b64Data || undefined,

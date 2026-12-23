@@ -1,8 +1,10 @@
 import { extractSpoWithGemini } from '../lib/spoExtractor';
+import { verifySupabaseRequestAuth } from '../lib/verifySupabaseAuth';
 
 interface VercelRequestLike {
   method?: string;
   body?: unknown;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 interface VercelResponseLike {
@@ -19,6 +21,13 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method Not Allowed. Gunakan POST.' });
+  }
+
+  const authCheck = await verifySupabaseRequestAuth(
+    req.headers?.authorization ?? req.headers?.Authorization
+  );
+  if (!authCheck.ok) {
+    return res.status(authCheck.status).json({ error: authCheck.error });
   }
 
   try {

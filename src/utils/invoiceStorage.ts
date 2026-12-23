@@ -12,6 +12,7 @@ import {
   parseTemplateStyle,
   resolveDisplaySpk,
 } from './invoiceLogic';
+import { requireSupabaseClient } from './supabaseClient';
 
 export const GOOGLE_SHEET_URL_STORAGE_KEY = 'pmp_google_sheet_url';
 
@@ -636,31 +637,139 @@ async function parseJsonResponseSafely(res: Response): Promise<unknown> {
   }
 }
 
+export interface InvoiceDbRow {
+  id: string;
+  saved_at: string;
+  no_invoice: string;
+  tanggal_invoice: string;
+  klien: string;
+  preset_id: string;
+  no_polisi: string;
+  model: string;
+  nomor_spo: string;
+  tanggal_spo: string;
+  template_type: string;
+  sub_total_jasa: number | string;
+  sub_total_part: number | string;
+  grand_total: number | string;
+  status_tagihan: string;
+  payload_json: unknown;
+  created_by?: string | null;
+  updated_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
 /**
- * Fetches all saved invoices from Google Sheets Web App via GET.
+ * Maps a Supabase `public.invoices` row into a normalized SavedInvoiceRecord.
  */
-export async function fetchSavedInvoices(customUrl?: string): Promise<SavedInvoiceRecord[]> {
-  const url = resolveActiveUrlOrThrow(customUrl);
-  const res = await fetch(url, {
-    method: 'GET',
-    cache: 'no-store',
-  });
+export function mapDbRowToSavedInvoiceRecord(row: InvoiceDbRow): SavedInvoiceRecord {
+  const klien = String(row.klien ?? '-').trim() || '-';
+  const payloadJson =
+    typeof row.payload_json === 'string'
+      ? row.payload_json
+      : row.payload_json && typeof row.payload_json === 'object'
+      ? JSON.stringify(row.payload_json)
+      : '';
 
-  if (!res.ok) {
-    throw new Error(`Gagal memuat Arsip dari Google Sheets (HTTP ${res.status}).`);
-  }
+  const payloadObj = extractPayloadInvoiceObject(payloadJson);
+  const source: Record<string, unknown> = {
+    noSpo: row.nomor_spo,
+    nomorSpo: row.nomor_spo,
+    model: row.model,
+    modelKendaraan: row.model,
+    tanggalSpo: row.tanggal_spo,
+    payloadJson,
+  };
+  const resolvedNoSpo = resolveRealNoSpo(source, payloadObj);
+  const resolvedModel = resolveRealModelKendaraan(source, payloadObj);
+  const resolvedTanggalSpo = resolveRealTanggalSpo(source, payloadObj);
 
-  const data = await parseJsonResponseSafely(res);
-  if (data && typeof data === 'object' && !Array.isArray(data)) {
-    const obj = data as Record<string, unknown>;
-    if (obj.ok === false || obj.status === 'error' || typeof obj.error === 'string') {
-      throw new Error(
-        String(obj.error || obj.message || 'Gagal memuat data Arsip dari Google Sheets.')
-      );
+  return {
+    id: String(row.id ?? '').trim(),
+    savedAt: String(row.saved_at ?? row.created_at ?? '').trim(),
+    noInvoice: String(row.no_invoice ?? '-').trim() || '-',
+    tanggalInvoice: String(row.tanggal_invoice ?? '-').trim() || '-',
+    klien,
+    presetId: inferPresetId(row.preset_id, klien),
+    noPolisi: String(row.no_polisi ?? '-').trim() || '-',
+    model: resolvedModel,
+    modelKendaraan: resolvedModel,
+    nomorSpo: resolvedNoSpo,
+    noSpo: resolvedNoSpo,
+    tanggalSpo: resolvedTanggalSpo,
+    templateType: parseTemplateStyle(typeof row.template_type === 'string' ? row.template_type : null),
+    subTotalJasa: toSafeNumber(row.sub_total_jasa),
+    subTotalPart: toSafeNumber(row.sub_total_part),
+    grandTotal: toSafeNumber(row.grand_total),
+    statusTagihan: String(row.status_tagihan ?? '-').trim() || '-',
+    payloadJson,
+  };
+}
+
+/**
+ * Maps a SavedInvoiceRecord into the column shape expected by Supabase `public.invoices`.
+ */
+export function mapSavedInvoiceRecordToDbRow(
+  record: SavedInvoiceRecord,
+  options: { userId?: string | null; isEdit?: boolean } = {}
+): Omit<InvoiceDbRow, 'created_at' | 'updated_at'> {
+  let parsedPayload: unknown = {};
+  if (record.payloadJson) {
+    try {
+      parsedPayload = JSON.parse(record.payloadJson);
+    } catch {
+      parsedPayload = { raw: record.payloadJson };
     }
   }
 
-  return normalizeCloudRecords(data);
+  const base: Omit<InvoiceDbRow, 'created_at' | 'updated_at'> = {
+    id: record.id,
+    saved_at: record.savedAt || new Date().toISOString(),
+    no_invoice: record.noInvoice || '-',
+    tanggal_invoice: record.tanggalInvoice || '-',
+    klien: record.klien || '-',
+    preset_id: record.presetId === 'OLX' ? 'OLX' : 'GOFLEET',
+    no_polisi: record.noPolisi || '-',
+    model: record.model || record.modelKendaraan || '-',
+    nomor_spo: record.nomorSpo || record.noSpo || '-',
+    tanggal_spo: record.tanggalSpo || '',
+    template_type: record.templateType === 'newgen' ? 'newgen' : 'default',
+    sub_total_jasa: Math.round(Number(record.subTotalJasa) || 0),
+    sub_total_part: Math.round(Number(record.subTotalPart) || 0),
+    grand_total: Math.round(Number(record.grandTotal) || 0),
+    status_tagihan: hasBillingStatus(record.statusTagihan) ? record.statusTagihan.trim() : '-',
+    payload_json: parsedPayload,
+  };
+
+  if (options.userId) {
+    if (!options.isEdit) {
+      base.created_by = options.userId;
+    }
+    base.updated_by = options.userId;
+  }
+
+  return base;
+}
+
+/**
+ * Fetches all saved invoices from Supabase `public.invoices`.
+ */
+export async function fetchSavedInvoices(_legacyCustomUrl?: string): Promise<SavedInvoiceRecord[]> {
+  const supabase = requireSupabaseClient();
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('*')
+    .order('saved_at', { ascending: false })
+    .order('no_invoice', { ascending: false });
+
+  if (error) {
+    throw new Error(`Gagal memuat Arsip dari Supabase: ${error.message}`);
+  }
+
+  return ((data ?? []) as InvoiceDbRow[])
+    .map(mapDbRowToSavedInvoiceRecord)
+    .filter((rec) => rec.id.length > 0);
 }
 
 export interface SaveInvoiceCloudOptions {
@@ -671,10 +780,9 @@ export interface SaveInvoiceCloudOptions {
 }
 
 /**
- * Saves an invoice record to Google Sheets Web App using text/plain Content-Type
- * to avoid CORS preflight failures in Google Apps Script.
- * Includes `isEdit: Boolean(isEdit)` in the POST body so Mode Buat Baru always appends
- * a new row with a fresh unique ID and Mode Edit updates only the matching ID row.
+ * Saves an invoice record to Supabase `public.invoices`.
+ * - Mode Buat Baru (`isEdit = false`): inserts a new row with a fresh unique ID.
+ * - Mode Edit (`isEdit = true`): updates only the matching ID row while preserving billing status.
  */
 export async function saveInvoiceToCloud(
   invoiceData: InvoiceData,
@@ -682,90 +790,105 @@ export async function saveInvoiceToCloud(
   options: SaveInvoiceCloudOptions = {}
 ): Promise<SavedInvoiceRecord> {
   const isEdit = Boolean(options.isEdit);
-  const url = resolveActiveUrlOrThrow(options.customUrl);
-  const record = buildSavedInvoiceRecord(invoiceData, templateType, {
-    isEdit,
-    existingId: options.existingId,
-    existingStatusTagihan: options.existingStatusTagihan,
-  });
+  const supabase = requireSupabaseClient();
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
-    body: JSON.stringify({
-      action: 'save',
-      isEdit,
-      record,
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Gagal menyimpan invoice ke Google Sheets (HTTP ${res.status}).`);
-  }
-
-  const data = await parseJsonResponseSafely(res);
-  if (data && typeof data === 'object') {
-    const obj = data as Record<string, unknown>;
-    if (obj.ok === false || obj.status === 'error' || typeof obj.error === 'string') {
-      throw new Error(
-        String(obj.error || obj.message || 'Gagal menyimpan invoice ke Google Sheets.')
-      );
+  let statusToSave = options.existingStatusTagihan;
+  if (isEdit && options.existingId && !hasBillingStatus(statusToSave)) {
+    const { data: currentRow } = await supabase
+      .from('invoices')
+      .select('status_tagihan')
+      .eq('id', options.existingId.trim())
+      .maybeSingle();
+    if (currentRow && hasBillingStatus(currentRow.status_tagihan)) {
+      statusToSave = String(currentRow.status_tagihan);
     }
   }
 
-  return record;
+  const record = buildSavedInvoiceRecord(invoiceData, templateType, {
+    isEdit,
+    existingId: options.existingId,
+    existingStatusTagihan: statusToSave,
+  });
+
+  const { data: userData } = await supabase.auth.getUser();
+  const userId = userData.user?.id ?? null;
+  const dbRow = mapSavedInvoiceRecordToDbRow(record, { userId, isEdit });
+
+  if (isEdit) {
+    const { data, error } = await supabase
+      .from('invoices')
+      .update({
+        saved_at: dbRow.saved_at,
+        no_invoice: dbRow.no_invoice,
+        tanggal_invoice: dbRow.tanggal_invoice,
+        klien: dbRow.klien,
+        preset_id: dbRow.preset_id,
+        no_polisi: dbRow.no_polisi,
+        model: dbRow.model,
+        nomor_spo: dbRow.nomor_spo,
+        tanggal_spo: dbRow.tanggal_spo,
+        template_type: dbRow.template_type,
+        sub_total_jasa: dbRow.sub_total_jasa,
+        sub_total_part: dbRow.sub_total_part,
+        grand_total: dbRow.grand_total,
+        status_tagihan: dbRow.status_tagihan,
+        payload_json: dbRow.payload_json,
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', record.id)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      throw new Error(`Gagal memperbarui invoice di Supabase: ${error?.message || 'Data tidak ditemukan.'}`);
+    }
+    return mapDbRowToSavedInvoiceRecord(data as InvoiceDbRow);
+  }
+
+  const { data, error } = await supabase
+    .from('invoices')
+    .insert({
+      ...dbRow,
+      updated_at: new Date().toISOString(),
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(`Gagal menyimpan invoice ke Supabase: ${error?.message || 'Terjadi kesalahan.'}`);
+  }
+  return mapDbRowToSavedInvoiceRecord(data as InvoiceDbRow);
 }
 
 export const saveInvoice = saveInvoiceToCloud;
 
 /**
- * Deletes an archived invoice record from Google Sheets Web App via CORS-safe text/plain POST.
+ * Deletes an archived invoice record from Supabase `public.invoices`.
  */
-export async function deleteInvoiceFromCloud(id: string, customUrl?: string): Promise<void> {
-  const url = resolveActiveUrlOrThrow(customUrl);
+export async function deleteInvoiceFromCloud(id: string, _legacyCustomUrl?: string): Promise<void> {
+  const supabase = requireSupabaseClient();
   const targetId = (id || '').trim();
   if (!targetId) {
     throw new Error('ID dokumen invoice tidak valid untuk dihapus.');
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
-    body: JSON.stringify({
-      action: 'delete',
-      id: targetId,
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Gagal menghapus invoice dari Google Sheets (HTTP ${res.status}).`);
-  }
-
-  const data = await parseJsonResponseSafely(res);
-  if (data && typeof data === 'object') {
-    const obj = data as Record<string, unknown>;
-    if (obj.ok === false || obj.status === 'error' || typeof obj.error === 'string') {
-      throw new Error(
-        String(obj.error || obj.message || 'Gagal menghapus invoice dari Google Sheets.')
-      );
-    }
+  const { error } = await supabase.from('invoices').delete().eq('id', targetId);
+  if (error) {
+    throw new Error(`Gagal menghapus invoice dari Supabase: ${error.message}`);
   }
 }
 
 /**
  * Marks selected archived invoices as billed ("Sudah direkap #<tagihanNumber>")
- * in Google Sheets Web App via CORS-safe text/plain POST.
+ * in Supabase `public.invoices`.
  */
 export async function markInvoicesAsBilledInCloud(
   ids: string[],
   tagihanNumber: string | number,
-  customUrl?: string
+  _legacyCustomUrl?: string
 ): Promise<string> {
-  const url = resolveActiveUrlOrThrow(customUrl);
+  const supabase = requireSupabaseClient();
   const cleanIds = ids.map((id) => String(id).trim()).filter(Boolean);
   const cleanNumber = String(tagihanNumber ?? '')
     .trim()
@@ -779,33 +902,23 @@ export async function markInvoicesAsBilledInCloud(
     throw new Error('Nomor Tagihan wajib diisi.');
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
-    body: JSON.stringify({
-      action: 'mark_billed',
-      ids: cleanIds,
-      tagihanNumber: cleanNumber,
-    }),
-  });
+  const statusLabel = formatBillingStatus(cleanNumber);
+  const { data: userData } = await supabase.auth.getUser();
 
-  if (!res.ok) {
-    throw new Error(`Gagal memperbarui status tagihan di Google Sheets (HTTP ${res.status}).`);
+  const { error } = await supabase
+    .from('invoices')
+    .update({
+      status_tagihan: statusLabel,
+      updated_by: userData.user?.id ?? null,
+      updated_at: new Date().toISOString(),
+    })
+    .in('id', cleanIds);
+
+  if (error) {
+    throw new Error(`Gagal memperbarui status tagihan di Supabase: ${error.message}`);
   }
 
-  const data = await parseJsonResponseSafely(res);
-  if (data && typeof data === 'object') {
-    const obj = data as Record<string, unknown>;
-    if (obj.ok === false || obj.status === 'error' || typeof obj.error === 'string') {
-      throw new Error(
-        String(obj.error || obj.message || 'Gagal memperbarui status tagihan di Google Sheets.')
-      );
-    }
-  }
-
-  return formatBillingStatus(cleanNumber);
+  return statusLabel;
 }
 
 export const APPS_SCRIPT_TEMPLATE = `function doGet() {

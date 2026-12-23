@@ -17,9 +17,20 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
+import { AuthScreen } from './components/AuthScreen';
 import { DashboardView } from './components/DashboardView';
 import { ScaledA4Preview } from './components/ScaledA4Preview';
 import { Sidebar } from './components/Sidebar';
+import { UserProfile } from './types/auth';
+import { adminListUsers, fetchCurrentProfile, signOutUser } from './utils/authService';
+import { getSupabaseClient, isSupabaseConfigured } from './utils/supabaseClient';
+
+const AdminUsersView = lazy(() =>
+  import('./components/AdminUsersView').then((m) => ({ default: m.AdminUsersView }))
+);
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
 
 const CreateBillingView = lazy(() =>
   import('./components/CreateBillingView').then((m) => ({ default: m.CreateBillingView }))
@@ -82,7 +93,6 @@ import {
   applyBilledStatusLocally,
   deleteInvoiceFromCloud,
   fetchSavedInvoices,
-  getConfiguredSheetUrl,
   hasBillingStatus,
   markInvoicesAsBilledInCloud,
   parseSavedInvoicePayload,
@@ -161,6 +171,13 @@ function loadSavedPkbData(): PkbData {
 }
 
 export default function App() {
+  const [authStatus, setAuthStatus] = useState<
+    'LOADING' | 'UNAUTHENTICATED' | 'FORCE_PASSWORD_CHANGE' | 'AUTHENTICATED'
+  >('LOADING');
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [authBanner, setAuthBanner] = useState<string>('');
+  const [adminBadgeCount, setAdminBadgeCount] = useState<number>(0);
+
   const [activePage, setActivePage] = useState<ActivePage>('DASHBOARD');
   const [mobileTab, setMobileTab] = useState<'FORM' | 'PREVIEW'>('FORM');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
@@ -194,13 +211,126 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string>('');
 
   const handleSelectPage = useCallback((page: ActivePage) => {
+    if (page === 'ADMIN_USERS' && currentUser?.role !== 'admin') {
+      setActivePage('DASHBOARD');
+      return;
+    }
     setActivePage(page);
     if (page === 'INVOICE' || page === 'PKB') {
       setIsSidebarOpen(false);
     } else {
       setIsSidebarOpen(true);
     }
+  }, [currentUser?.role]);
+
+  const handleSignOut = useCallback(async (bannerMessage = '') => {
+    await signOutUser();
+    setCurrentUser(null);
+    setAuthStatus('UNAUTHENTICATED');
+    setAuthBanner(bannerMessage);
+    setArchivedInvoices([]);
+    setAdminBadgeCount(0);
+    setEditingInvoice(null);
+    setActivePage('DASHBOARD');
   }, []);
+
+  const refreshAdminBadge = useCallback(async (profile: UserProfile | null) => {
+    if (!profile || profile.role !== 'admin') {
+      setAdminBadgeCount(0);
+      return;
+    }
+    try {
+      const list = await adminListUsers();
+      const pending = list.filter((u) => u.status === 'pending').length;
+      const locked = list.filter((u) => u.isLocked).length;
+      const resets = list.filter((u) => Boolean(u.tempPassword)).length;
+      setAdminBadgeCount(pending + locked + resets);
+    } catch {
+      // Ignore badge refresh failures
+    }
+  }, []);
+
+  // Hydrate Supabase session & subscribe to auth state changes
+  useEffect(() => {
+    if (!isSupabaseConfigured()) {
+      setAuthBanner(
+        'Konfigurasi Supabase belum lengkap. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY sudah diatur.'
+      );
+      setAuthStatus('UNAUTHENTICATED');
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAuthStatus('UNAUTHENTICATED');
+      return;
+    }
+
+    let mounted = true;
+
+    const syncSessionUser = async (userId?: string) => {
+      if (!userId) {
+        if (!mounted) return;
+        setCurrentUser(null);
+        setAuthStatus('UNAUTHENTICATED');
+        return;
+      }
+
+      const profile = await fetchCurrentProfile(userId);
+      if (!mounted) return;
+
+      if (!profile) {
+        await handleSignOut('Profil akun Anda tidak ditemukan.');
+        return;
+      }
+      if (profile.isLocked) {
+        await handleSignOut('Akun Anda terkunci setelah 3x percobaan login gagal. Hubungi Admin.');
+        return;
+      }
+      if (profile.status !== 'approved') {
+        const msg =
+          profile.status === 'pending'
+            ? 'Akun Anda masih menunggu persetujuan Admin.'
+            : profile.status === 'rejected'
+            ? 'Pendaftaran akun Anda ditolak oleh Admin.'
+            : 'Akun Anda sedang dinonaktifkan oleh Admin.';
+        await handleSignOut(msg);
+        return;
+      }
+
+      setAuthBanner('');
+      setCurrentUser(profile);
+      if (profile.mustChangePassword) {
+        setAuthStatus('FORCE_PASSWORD_CHANGE');
+      } else {
+        setAuthStatus('AUTHENTICATED');
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      syncSessionUser(data.session?.user?.id);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      if (event === 'SIGNED_OUT') {
+        setCurrentUser(null);
+        setAuthStatus('UNAUTHENTICATED');
+        setArchivedInvoices([]);
+        setAdminBadgeCount(0);
+      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        if (session?.user?.id) {
+          syncSessionUser(session.user.id);
+        }
+      }
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [handleSignOut]);
 
   // Auto-save templateStyle to localStorage
   useEffect(() => {
@@ -276,56 +406,51 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isDownloadConfirmOpen, isSavingAndDownloading, isResetConfirmOpen]);
 
-  // Cloud archive fetch helper
-  const refreshArchive = useCallback(async (overrideUrl?: string) => {
-    const activeUrl = (overrideUrl ?? getConfiguredSheetUrl().url).trim();
-    if (!activeUrl) {
-      setArchivedInvoices([]);
-      setArchiveError('');
-      setSheetsStatus('offline');
-      return;
-    }
+  // Cloud archive fetch helper (Supabase)
+  const refreshArchive = useCallback(async (_overrideUrl?: string) => {
+    if (authStatus !== 'AUTHENTICATED') return;
     setIsArchiveLoading(true);
     setArchiveError('');
     try {
-      const list = await fetchSavedInvoices(activeUrl);
+      const list = await fetchSavedInvoices();
       setArchivedInvoices(list);
       setSheetsStatus('ok');
     } catch (err: unknown) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Gagal memuat Arsip Invoice dari Google Sheets.';
+          : 'Gagal memuat Arsip Invoice dari Supabase.';
       setArchiveError(msg);
       setSheetsStatus('offline');
       throw err;
     } finally {
       setIsArchiveLoading(false);
     }
-  }, []);
+  }, [authStatus]);
 
-  // Load saved invoice count & archive on initial mount if Google Sheets URL is configured
+  // Load saved invoice archive & admin badge once authenticated
   useEffect(() => {
-    if (getConfiguredSheetUrl().url) {
-      refreshArchive().catch(() => {
-        // Error state is stored in archiveError & sheetsStatus='offline'
-      });
-    } else {
-      setSheetsStatus('offline');
-    }
-  }, [refreshArchive]);
+    if (authStatus !== 'AUTHENTICATED') return;
+    refreshArchive().catch(() => {
+      // Error state is stored in archiveError & sheetsStatus='offline'
+    });
+    refreshAdminBadge(currentUser);
+  }, [authStatus, currentUser, refreshArchive, refreshAdminBadge]);
 
-  // Refresh archive automatically when entering Dashboard, Arsip, or Buat Tagihan page if configured
+  // Refresh archive automatically when entering Dashboard, Arsip, or Buat Tagihan
   useEffect(() => {
     if (
-      (activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING') &&
-      getConfiguredSheetUrl().url
+      authStatus === 'AUTHENTICATED' &&
+      (activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING')
     ) {
       refreshArchive().catch(() => {
         // Error state is stored in archiveError & sheetsStatus='offline'
       });
     }
-  }, [activePage, refreshArchive]);
+    if (authStatus === 'AUTHENTICATED' && activePage === 'ADMIN_USERS') {
+      refreshAdminBadge(currentUser);
+    }
+  }, [authStatus, activePage, currentUser, refreshArchive, refreshAdminBadge]);
 
   const invoiceTotals = useMemo(
     () => calculateInvoiceTotals(invoiceData),
@@ -532,7 +657,7 @@ export default function App() {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Gagal menyimpan invoice ke Google Sheets.';
+          : 'Gagal menyimpan invoice ke Arsip Cloud.';
       setDownloadModalError(msg);
     } finally {
       setIsSavingAndDownloading(false);
@@ -589,6 +714,56 @@ export default function App() {
     }
   };
 
+  if (authStatus === 'LOADING') {
+    return (
+      <div className="min-h-screen bg-[#F4F6F9] flex flex-col items-center justify-center gap-3 text-slate-600">
+        <Loader2 className="w-6 h-6 animate-spin text-[#1E3A5F]" aria-hidden="true" />
+        <span className="text-xs font-semibold">Memeriksa sesi login...</span>
+      </div>
+    );
+  }
+
+  if (authStatus === 'UNAUTHENTICATED' || !currentUser) {
+    return (
+      <AuthScreen
+        initialMode="LOGIN"
+        statusBanner={authBanner}
+        onAuthenticated={(profile, requiresPasswordChange) => {
+          setAuthBanner('');
+          setCurrentUser(profile);
+          setActivePage('DASHBOARD');
+          setAuthStatus(requiresPasswordChange ? 'FORCE_PASSWORD_CHANGE' : 'AUTHENTICATED');
+        }}
+      />
+    );
+  }
+
+  if (authStatus === 'FORCE_PASSWORD_CHANGE') {
+    return (
+      <AuthScreen
+        initialMode="FORCE_CHANGE_PASSWORD"
+        forcedProfile={currentUser}
+        onAuthenticated={(profile) => {
+          setCurrentUser(profile);
+          setAuthStatus('AUTHENTICATED');
+        }}
+        onPasswordChangeComplete={(profile) => {
+          setCurrentUser(profile);
+          setAuthStatus('AUTHENTICATED');
+          setToastMessage('Password baru berhasil disimpan. Selamat datang!');
+        }}
+        onSignOut={() => handleSignOut()}
+      />
+    );
+  }
+
+  const isTopBarSimple =
+    activePage === 'DASHBOARD' ||
+    activePage === 'ARCHIVE' ||
+    activePage === 'BILLING' ||
+    activePage === 'ADMIN_USERS' ||
+    activePage === 'PROFILE';
+
   return (
     <>
       {/* Seluruh Aplikasi Interaktif disembunyikan saat Cetak Printer */}
@@ -607,9 +782,13 @@ export default function App() {
         activeClientName={invoiceData.namaKlien}
         archivedCount={archivedInvoices.length}
         sheetsStatus={sheetsStatus}
-        onOpenSheetsSettings={() => {
-          handleSelectPage('ARCHIVE');
-          setIsSheetsSettingsModalOpen(true);
+        currentUser={currentUser}
+        adminBadgeCount={adminBadgeCount}
+        onSignOut={() => handleSignOut()}
+        onRefreshCloud={() => {
+          refreshArchive()
+            .then(() => setToastMessage('Data cloud berhasil disinkronkan.'))
+            .catch(() => {});
         }}
       />
 
@@ -640,6 +819,10 @@ export default function App() {
                   ? 'Buat PKB'
                   : activePage === 'BILLING'
                   ? 'Buat Tagihan'
+                  : activePage === 'ADMIN_USERS'
+                  ? 'Manajemen User'
+                  : activePage === 'PROFILE'
+                  ? 'Profil Saya'
                   : 'Arsip Dokumen'}
               </h1>
             )}
@@ -648,6 +831,10 @@ export default function App() {
                 {activePage === 'BILLING'
                   ? `${archivedInvoices.filter((item) => !hasBillingStatus(item.statusTagihan)).length} belum direkap`
                   : `${archivedInvoices.length} dokumen tersimpan`}
+              </span>
+            ) : activePage === 'ADMIN_USERS' || activePage === 'PROFILE' ? (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium text-slate-600 bg-slate-100 border border-slate-200 max-w-full truncate">
+                @{currentUser.username} · {currentUser.role === 'admin' ? 'Admin' : 'User'}
               </span>
             ) : (
               <span
@@ -661,7 +848,7 @@ export default function App() {
           </div>
 
           {/* Tombol Aksi + Pemilih Template di Kanan Atas (1 baris rapi di desktop) */}
-          {activePage === 'DASHBOARD' || activePage === 'ARCHIVE' || activePage === 'BILLING' ? (
+          {isTopBarSimple ? (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -745,6 +932,7 @@ export default function App() {
               isLoading={isArchiveLoading}
               errorMessage={archiveError}
               sheetsStatus={sheetsStatus}
+              currentUserName={currentUser.fullName || currentUser.username}
               activeDraft={activeDraft}
               onResumeDraft={(draftType) => {
                 handleSelectPage(draftType);
@@ -757,11 +945,41 @@ export default function App() {
               }}
               onNavigateToBilling={() => handleSelectPage('BILLING')}
               onNavigateToCreateInvoice={() => handleSelectPage('INVOICE')}
-              onNavigateToArchiveSettings={() => {
-                handleSelectPage('ARCHIVE');
-                setIsSheetsSettingsModalOpen(true);
+              onRefreshCloud={() => {
+                refreshArchive().catch(() => {});
               }}
             />
+          ) : activePage === 'ADMIN_USERS' && currentUser.role === 'admin' ? (
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-16 text-xs text-slate-600 gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1E3A5F]" aria-hidden="true" />
+                  <span>Memuat halaman Manajemen User...</span>
+                </div>
+              }
+            >
+              <AdminUsersView
+                currentUser={currentUser}
+                onUsersCountUpdate={({ pending, locked, resets }) => {
+                  setAdminBadgeCount(pending + locked + resets);
+                }}
+              />
+            </Suspense>
+          ) : activePage === 'PROFILE' ? (
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-16 text-xs text-slate-600 gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1E3A5F]" aria-hidden="true" />
+                  <span>Memuat halaman Profil Saya...</span>
+                </div>
+              }
+            >
+              <ProfileView
+                profile={currentUser}
+                onProfileUpdated={(updated) => setCurrentUser(updated)}
+                onSignOut={() => handleSignOut()}
+              />
+            </Suspense>
           ) : activePage === 'ARCHIVE' ? (
             <Suspense
               fallback={
@@ -800,10 +1018,6 @@ export default function App() {
                 isLoading={isArchiveLoading}
                 errorMessage={archiveError}
                 onMarkInvoicesBilled={handleMarkInvoicesBilled}
-                onNavigateToArchiveSettings={() => {
-                  handleSelectPage('ARCHIVE');
-                  setIsSheetsSettingsModalOpen(true);
-                }}
                 onNavigateToArchiveRecaps={() => {
                   setArchiveViewMode('RECAPS');
                   handleSelectPage('ARCHIVE');
@@ -991,8 +1205,8 @@ export default function App() {
             {/* Body Ringkasan Dokumen */}
             <div className="p-6 space-y-4">
               <p className="text-xs text-[#3E5C73] leading-relaxed">
-                Pilih apakah dokumen invoice ini akan disimpan ke Arsip Google Sheets terlebih
-                dahulu atau langsung diunduh sebagai PDF.
+                Pilih apakah dokumen invoice ini akan disimpan ke Arsip Cloud terlebih dahulu atau
+                langsung diunduh sebagai PDF.
               </p>
 
               <div className="p-4 rounded-xl bg-[#F7F5F0] border border-[#547792]/35 divide-y divide-[#94B4C1]/25 text-xs">
@@ -1041,20 +1255,6 @@ export default function App() {
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{downloadModalError}</span>
                   </div>
-                  {!getConfiguredSheetUrl().url && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsDownloadConfirmOpen(false);
-                        setDownloadModalError('');
-                        handleSelectPage('ARCHIVE');
-                        setIsSheetsSettingsModalOpen(true);
-                      }}
-                      className="text-xs font-semibold text-[#213448] underline hover:text-[#547792] cursor-pointer"
-                    >
-                      Buka Pengaturan URL Google Sheets
-                    </button>
-                  )}
                 </div>
               )}
 

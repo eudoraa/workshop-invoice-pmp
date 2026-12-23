@@ -3,6 +3,7 @@ import express, { Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { extractSpoWithGemini } from './lib/spoExtractor';
+import { verifySupabaseRequestAuth } from './lib/verifySupabaseAuth';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +15,12 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   app.post('/api/extract-spo', async (req: Request, res: Response) => {
+    const authCheck = await verifySupabaseRequestAuth(req.headers.authorization);
+    if (!authCheck.ok) {
+      res.status(authCheck.status).json({ error: authCheck.error });
+      return;
+    }
+
     try {
       const apiKey = process.env.GEMINI_API_KEY?.trim();
       if (!apiKey) {

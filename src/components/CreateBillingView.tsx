@@ -32,7 +32,6 @@ import { formatCurrencyComma } from '../utils/invoiceLogic';
 import {
   filterSavedInvoices,
   filterUnbilledInvoices,
-  getConfiguredSheetUrl,
   getRecordDisplayModel,
   getRecordDisplayNoSpo,
   getRecordDisplayTanggalSpo,
@@ -44,7 +43,6 @@ interface CreateBillingViewProps {
   isLoading: boolean;
   errorMessage: string;
   onMarkInvoicesBilled: (ids: string[], tagihanNumber: string) => Promise<void>;
-  onNavigateToArchiveSettings: () => void;
   onNavigateToArchiveRecaps: () => void;
   onNavigateToCreateInvoice: () => void;
 }
@@ -54,7 +52,6 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
   isLoading,
   errorMessage,
   onMarkInvoicesBilled,
-  onNavigateToArchiveSettings,
   onNavigateToArchiveRecaps,
   onNavigateToCreateInvoice,
 }) => {
@@ -79,8 +76,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
 
   const selectAllCheckboxRef = useRef<HTMLInputElement | null>(null);
 
-  const activeConfig = getConfiguredSheetUrl();
-  const isConfigured = activeConfig.source !== 'none';
+  const isConfigured = true;
 
   // Unbilled records strictly sorted ascending by noInvoice (smallest -> largest)
   const unbilledRecords = useMemo(
@@ -222,7 +218,7 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
       setModalError(
         err instanceof Error
           ? err.message
-          : 'PDF telah dibuat, namun gagal memperbarui status tagihan ke Google Sheets.'
+          : 'PDF telah dibuat, namun gagal memperbarui status tagihan ke Arsip Cloud.'
       );
     } finally {
       setIsSubmittingBilling(false);
@@ -342,35 +338,8 @@ export const CreateBillingView: React.FC<CreateBillingViewProps> = ({
             </div>
           </div>
 
-          {/* State 1: Not Configured */}
-          {!isConfigured ? (
-            <div
-              className="px-6 py-14 text-center max-w-lg mx-auto"
-              data-testid="billing-unconfigured-state"
-            >
-              <div className="w-12 h-12 rounded-xl bg-[#EAE0CF]/60 text-[#213448] flex items-center justify-center mx-auto mb-4">
-                <CloudOff className="w-6 h-6" aria-hidden="true" />
-              </div>
-              <h2 className="text-sm font-bold text-[#213448]">
-                Google Sheets Belum Terhubung
-              </h2>
-              <p className="text-xs text-[#3E5C73] mt-2 leading-relaxed">
-                Hubungkan URL Web App Google Sheets terlebih dahulu melalui halaman Arsip agar daftar
-                invoice tersimpan dapat direkap menjadi dokumen tagihan.
-              </p>
-              <div className="mt-5 flex items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={onNavigateToArchiveSettings}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] sm:min-h-0 sm:py-2 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors cursor-pointer"
-                >
-                  <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Buka Pengaturan di Arsip</span>
-                </button>
-              </div>
-            </div>
-          ) : isLoading && records.length === 0 ? (
-            /* State 2: Initial Loading Skeleton */
+          {/* State 1: Initial Loading Skeleton */}
+          {isLoading && records.length === 0 ? (
             <div className="p-5 space-y-3" data-testid="billing-loading-state">
               {[1, 2, 3, 4].map((row) => (
                 <div

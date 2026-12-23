@@ -1,6 +1,13 @@
 export type ClientPresetId = 'GOFLEET' | 'OLX';
 
-export type ActivePage = 'DASHBOARD' | 'INVOICE' | 'PKB' | 'BILLING' | 'ARCHIVE';
+export type ActivePage =
+  | 'DASHBOARD'
+  | 'INVOICE'
+  | 'PKB'
+  | 'BILLING'
+  | 'ARCHIVE'
+  | 'ADMIN_USERS'
+  | 'PROFILE';
 
 export type SheetsConnectionStatus = 'ok' | 'offline';
 

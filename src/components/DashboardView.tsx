@@ -23,25 +23,25 @@ import {
   ActiveDraftSummary,
   computeDashboardMetrics,
   formatFullIndonesianDate,
-  getGreetingForJesica,
+  getGreetingForUser,
   MonthlyRevenueBucket,
   parseYearMonthFromDateString,
 } from '../utils/dashboardLogic';
 import { formatCurrencyComma } from '../utils/invoiceLogic';
-import { getConfiguredSheetUrl } from '../utils/invoiceStorage';
 
 interface DashboardViewProps {
   records: SavedInvoiceRecord[];
   isLoading: boolean;
   errorMessage: string;
   sheetsStatus: SheetsConnectionStatus;
+  currentUserName?: string;
   activeDraft: ActiveDraftSummary | null;
   onResumeDraft: (type: 'INVOICE' | 'PKB') => void;
   onOpenInvoice: (record: SavedInvoiceRecord) => void;
   onOpenSpoModal: () => void;
   onNavigateToBilling: () => void;
   onNavigateToCreateInvoice: () => void;
-  onNavigateToArchiveSettings: () => void;
+  onRefreshCloud: () => void;
 }
 
 function formatCompactRupiahAxis(value: number): string {
@@ -267,17 +267,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   isLoading,
   errorMessage,
   sheetsStatus,
+  currentUserName,
   activeDraft,
   onResumeDraft,
   onOpenInvoice,
   onOpenSpoModal,
   onNavigateToBilling,
   onNavigateToCreateInvoice,
-  onNavigateToArchiveSettings,
+  onRefreshCloud,
 }) => {
   const [periodFilter, setPeriodFilter] = useState<'ALL' | 'THIS_MONTH'>('ALL');
   const now = useMemo(() => new Date(), []);
-  const greetingText = useMemo(() => getGreetingForJesica(now), [now]);
+  const greetingText = useMemo(
+    () => getGreetingForUser(currentUserName, now),
+    [currentUserName, now]
+  );
   const todayFormatted = useMemo(() => formatFullIndonesianDate(now), [now]);
   const metrics = useMemo(() => computeDashboardMetrics(records, now), [records, now]);
 
@@ -298,8 +302,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [periodRecords, now]
   );
 
-  const activeConfig = getConfiguredSheetUrl();
-  const isConfigured = activeConfig.source !== 'none';
+  const isCloudOffline = sheetsStatus !== 'ok' && Boolean(errorMessage);
 
   return (
     <div className="space-y-5 max-w-[1400px] mx-auto" data-testid="dashboard-view">
@@ -418,8 +421,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
       )}
 
-      {/* Connection warning if unconfigured or offline */}
-      {(!isConfigured || errorMessage) && (
+      {/* Connection warning if offline */}
+      {isCloudOffline && (
         <div
           role="alert"
           data-testid="dashboard-sheets-notice"
@@ -427,19 +430,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div className="flex items-start sm:items-center gap-2.5 text-[#213448]">
             <CloudOff className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-            <span>
-              {errorMessage
-                ? errorMessage
-                : 'Google Sheets belum terhubung. Hubungkan URL Web App agar KPI dan grafik omzet tersinkronisasi otomatis.'}
-            </span>
+            <span>{errorMessage}</span>
           </div>
           <button
             type="button"
-            onClick={onNavigateToArchiveSettings}
+            onClick={onRefreshCloud}
             className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-[#F7F5F0] hover:bg-[#EAE0CF]/60 border border-[#547792]/55 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center"
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Atur Google Sheets</span>
+            <span>Muat Ulang Data</span>
           </button>
         </div>
       )}

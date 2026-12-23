@@ -88,18 +88,25 @@ const MONTH_NAME_TO_INDEX: Record<string, number> = {
  * - 15:00 - 17:59 -> Selamat sore, Jesica
  * - 18:00 - 03:59 -> Selamat malam, Jesica
  */
-export function getGreetingForJesica(date: Date = new Date()): string {
+export function getGreetingForUser(
+  fullName?: string | null,
+  date: Date = new Date()
+): string {
   const hour = date.getHours();
+  const cleanName = String(fullName ?? '').trim().split(/\s+/)[0] || 'Admin';
+  let prefix = 'Selamat malam';
   if (hour >= 4 && hour <= 10) {
-    return 'Selamat pagi, Jesica';
+    prefix = 'Selamat pagi';
+  } else if (hour >= 11 && hour <= 14) {
+    prefix = 'Selamat siang';
+  } else if (hour >= 15 && hour <= 17) {
+    prefix = 'Selamat sore';
   }
-  if (hour >= 11 && hour <= 14) {
-    return 'Selamat siang, Jesica';
-  }
-  if (hour >= 15 && hour <= 17) {
-    return 'Selamat sore, Jesica';
-  }
-  return 'Selamat malam, Jesica';
+  return `${prefix}, ${cleanName}`;
+}
+
+export function getGreetingForJesica(date: Date = new Date()): string {
+  return getGreetingForUser('Jesica', date);
 }
 
 /**
