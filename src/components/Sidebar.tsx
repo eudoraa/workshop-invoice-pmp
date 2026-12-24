@@ -530,7 +530,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <aside
         data-testid="app-sidebar"
         data-open={isSidebarOpen ? 'true' : 'false'}
-        className={`hidden lg:flex no-print shrink-0 bg-[#0F172A] text-white flex-col justify-between border-r border-slate-800 select-none transition-all duration-300 sticky top-0 h-screen ${
+        className={`hidden lg:flex no-print shrink-0 bg-[#0F172A] text-white flex-col justify-between border-r border-slate-800 select-none transition-all duration-300 sticky top-0 h-screen overflow-y-auto overscroll-contain ${
           isSidebarOpen ? 'w-64' : 'w-16'
         }`}
       >
@@ -547,7 +547,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           />
           <aside
             data-testid="mobile-sidebar-drawer"
-            className="relative z-50 w-72 max-w-[82vw] h-full bg-[#0F172A] text-white flex flex-col justify-between border-r border-slate-800 shadow-2xl select-none"
+            className="relative z-50 w-72 max-w-[82vw] h-full overflow-y-auto overscroll-contain bg-[#0F172A] text-white flex flex-col justify-between border-r border-slate-800 shadow-2xl select-none"
           >
             {renderSidebarContent(true, true)}
           </aside>
