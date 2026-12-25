@@ -5,6 +5,7 @@ export type ActivePage =
   | 'INVOICE'
   | 'PKB'
   | 'BILLING'
+  | 'STEMPEL_SPO'
   | 'ARCHIVE'
   | 'ADMIN_USERS'
   | 'PROFILE';

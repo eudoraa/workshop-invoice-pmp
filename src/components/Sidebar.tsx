@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
+  Stamp,
   UserCircle,
   Wrench,
   X,
@@ -246,6 +247,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <FileCheck2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               {expanded && <span className="truncate">Buat Tagihan</span>}
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSelectPage('STEMPEL_SPO');
+                if (isMobile) onCloseMobileDrawer();
+              }}
+              title="Buat Stempel SPO"
+              aria-label="Buat Stempel SPO"
+              aria-current={activePage === 'STEMPEL_SPO' ? 'page' : undefined}
+              data-testid={isMobile ? 'mobile-sidebar-stempel-spo' : 'sidebar-stempel-spo'}
+              className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
+                expanded ? 'gap-3 px-3 py-2.5' : 'justify-center p-2.5'
+              } ${
+                activePage === 'STEMPEL_SPO'
+                  ? 'bg-[#1E3A5F] text-white shadow-xs ring-1 ring-white/15'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              {expanded && activePage === 'STEMPEL_SPO' && (
+                <span className="w-1 h-4 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+              )}
+              <Stamp className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {expanded && <span className="truncate">Buat Stempel SPO</span>}
+            </button>
           </div>
 
           {/* Section 2: ALAT & ARSIP */}
@@ -447,6 +473,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               {activePage === 'PKB'
                 ? 'SOLUSI MOBILITAS BANGSA (Khusus GoFleet)'
+                : activePage === 'STEMPEL_SPO'
+                ? 'PT. SERASI MITRA MOBIL (Khusus OLXMobbi)'
                 : activeClientName}
             </div>
           </div>
