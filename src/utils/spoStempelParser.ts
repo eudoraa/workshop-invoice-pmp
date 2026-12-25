@@ -34,16 +34,44 @@ export function createInitialStempelSpoData(): StempelSpoData {
   };
 }
 
-export function getStempelSpoPdfFilename(noPolisi?: string): string {
-  const cleanPlate = String(noPolisi ?? '')
+export type StempelDownloadFormat = 'pdf' | 'jpeg';
+
+function sanitizePlateForFilename(noPolisi?: string): string {
+  return String(noPolisi ?? '')
     .trim()
     .toUpperCase()
     .replace(/[\\/:*?"<>|]/g, '')
     .replace(/\s+/g, '');
+}
+
+export function getTandaTerimaFilename(
+  noPolisi?: string,
+  format: StempelDownloadFormat = 'pdf'
+): string {
+  const ext = format === 'jpeg' ? 'jpeg' : 'pdf';
+  const cleanPlate = sanitizePlateForFilename(noPolisi);
   if (!cleanPlate) {
-    return 'Stempel SPO - CV PERKASA MANDIRI PUTRA.pdf';
+    return `Tanda Terima - CV PERKASA MANDIRI PUTRA.${ext}`;
   }
-  return `Stempel SPO ${cleanPlate} - CV PERKASA MANDIRI PUTRA.pdf`;
+  return `Tanda Terima ${cleanPlate} - CV PERKASA MANDIRI PUTRA.${ext}`;
+}
+
+export function getSpoStempFilename(
+  noPolisi?: string,
+  format: StempelDownloadFormat = 'pdf',
+  pageSuffix = ''
+): string {
+  const ext = format === 'jpeg' ? 'jpeg' : 'pdf';
+  const cleanPlate = sanitizePlateForFilename(noPolisi);
+  const suffix = pageSuffix.trim() ? ` ${pageSuffix.trim()}` : '';
+  if (!cleanPlate) {
+    return `SPO Stemp - CV PERKASA MANDIRI PUTRA${suffix}.${ext}`;
+  }
+  return `SPO Stemp ${cleanPlate} - CV PERKASA MANDIRI PUTRA${suffix}.${ext}`;
+}
+
+export function getStempelSpoPdfFilename(noPolisi?: string): string {
+  return getTandaTerimaFilename(noPolisi, 'pdf');
 }
 
 /**

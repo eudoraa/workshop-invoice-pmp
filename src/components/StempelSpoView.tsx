@@ -1,10 +1,12 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
   Download,
+  FileText,
   FileUp,
   Loader2,
+  Move,
   Plus,
   RotateCcw,
   Stamp,
@@ -15,10 +17,17 @@ import { extractTextFromPdfFile } from '../utils/pdfReader';
 import {
   createInitialStempelSpoData,
   createStempelSpoItem,
-  getStempelSpoPdfFilename,
+  getSpoStempFilename,
+  getTandaTerimaFilename,
   parseOlxSpoForStempel,
+  StempelDownloadFormat,
 } from '../utils/spoStempelParser';
-import { generateAndDownloadStempelSpoPdf } from '../utils/stempelSpoPdfGenerator';
+import {
+  downloadStampedSpoOutput,
+  renderStampedSpoPdf,
+  StampedSpoPage,
+} from '../utils/spoStempRenderer';
+import { generateAndDownloadTandaTerima } from '../utils/stempelSpoPdfGenerator';
 import { ScaledA4Preview } from './ScaledA4Preview';
 import { StempelSpoPaperPreview } from './StempelSpoPaperPreview';
 
@@ -31,15 +40,65 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
 
   const [data, setData] = useState<StempelSpoData>(() => createInitialStempelSpoData());
   const [selectedFileName, setSelectedFileName] = useState<string>('');
+  const [uploadedSpoBytes, setUploadedSpoBytes] = useState<Uint8Array | null>(null);
+  const [stampedSpoPages, setStampedSpoPages] = useState<StampedSpoPage[]>([]);
+  const [isRenderingSpoStemp, setIsRenderingSpoStemp] = useState<boolean>(false);
+  const [stampOffsetXMm, setStampOffsetXMm] = useState<number>(0);
+  const [stampOffsetYMm, setStampOffsetYMm] = useState<number>(0);
+
   const [parseReport, setParseReport] = useState<StempelSpoParseReport | null>(null);
   const [isReadingPdf, setIsReadingPdf] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
-  const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
+
+  const [downloadFormat, setDownloadFormat] = useState<StempelDownloadFormat>('pdf');
+  const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [previewTab, setPreviewTab] = useState<'TANDA_TERIMA' | 'SPO_STEMP'>('TANDA_TERIMA');
   const [previewScalePercent, setPreviewScalePercent] = useState<number>(100);
   const [mobileTab, setMobileTab] = useState<'FORM' | 'PREVIEW'>('FORM');
 
-  const targetFilename = getStempelSpoPdfFilename(data.noPolisi);
+  const tandaTerimaFilename = getTandaTerimaFilename(data.noPolisi, downloadFormat);
+  const spoStempFilename = getSpoStempFilename(data.noPolisi, downloadFormat);
+  const hasSpoStemp = stampedSpoPages.length > 0;
+
+  // Render stamped SPO preview whenever uploaded PDF bytes or fine-tune offsets change
+  useEffect(() => {
+    if (!uploadedSpoBytes) {
+      setStampedSpoPages([]);
+      return;
+    }
+    let cancelled = false;
+    setIsRenderingSpoStemp(true);
+
+    renderStampedSpoPdf(uploadedSpoBytes, {
+      scale: 2.4,
+      offsetXMm: stampOffsetXMm,
+      offsetYMm: stampOffsetYMm,
+    })
+      .then((res) => {
+        if (!cancelled) {
+          setStampedSpoPages(res.pages);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setErrorMessage(
+            err instanceof Error
+              ? err.message
+              : 'Gagal menempelkan stempel pada file PDF SPO.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsRenderingSpoStemp(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [uploadedSpoBytes, stampOffsetXMm, stampOffsetYMm]);
 
   const processPdfFile = async (file: File) => {
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
@@ -50,9 +109,14 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
     setSelectedFileName(file.name);
     setErrorMessage('');
     setParseReport(null);
+    setStampOffsetXMm(0);
+    setStampOffsetYMm(0);
     setIsReadingPdf(true);
 
     try {
+      const arrayBuf = await file.arrayBuffer();
+      setUploadedSpoBytes(new Uint8Array(arrayBuf));
+
       const rawText = await extractTextFromPdfFile(file);
       const report = parseOlxSpoForStempel(rawText);
       setData(report.data);
@@ -61,7 +125,7 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
         setErrorMessage(report.warning);
       } else {
         onNotify?.(
-          `SPO berhasil dibaca (${report.data.items.length} item). Silakan periksa sebelum download PDF.`
+          `SPO terbaca (${report.data.items.length} item). Tanda Terima & SPO Stemp siap diunduh.`
         );
       }
     } catch (err: unknown) {
@@ -95,12 +159,17 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
   const handleReset = () => {
     setData(createInitialStempelSpoData());
     setSelectedFileName('');
+    setUploadedSpoBytes(null);
+    setStampedSpoPages([]);
+    setStampOffsetXMm(0);
+    setStampOffsetYMm(0);
     setParseReport(null);
     setErrorMessage('');
+    setPreviewTab('TANDA_TERIMA');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
-    onNotify?.('Form Stempel SPO telah direset.');
+    onNotify?.('Form Tanda Terima & SPO Stemp telah direset.');
   };
 
   const handleUpdateField = <K extends keyof StempelSpoData>(
@@ -137,18 +206,46 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
     }));
   };
 
-  const handleDownloadPdf = async () => {
-    if (isDownloadingPdf) return;
-    setIsDownloadingPdf(true);
+  const handleDownloadAll = async () => {
+    if (isDownloading) return;
+    setIsDownloading(true);
+    setErrorMessage('');
     try {
-      const savedName = await generateAndDownloadStempelSpoPdf(data);
-      onNotify?.(`Mengunduh ${savedName}`);
+      // 1. Download Tanda Terima (PDF or JPEG)
+      const tandaName = await generateAndDownloadTandaTerima(data, downloadFormat);
+
+      // 2. Automatically download SPO Stemp if an SPO PDF was uploaded
+      let spoNames: string[] = [];
+      if (uploadedSpoBytes) {
+        let pagesToExport = stampedSpoPages;
+        if (pagesToExport.length === 0) {
+          const rendered = await renderStampedSpoPdf(uploadedSpoBytes, {
+            scale: 2.4,
+            offsetXMm: stampOffsetXMm,
+            offsetYMm: stampOffsetYMm,
+          });
+          pagesToExport = rendered.pages;
+          setStampedSpoPages(pagesToExport);
+        }
+
+        // Small stagger so browsers reliably permit both automatic downloads
+        await new Promise((resolve) => window.setTimeout(resolve, 300));
+        spoNames = downloadStampedSpoOutput(pagesToExport, data.noPolisi, downloadFormat);
+      }
+
+      if (spoNames.length > 0) {
+        onNotify?.(
+          `Mengunduh ${1 + spoNames.length} file (${downloadFormat.toUpperCase()}): ${tandaName} & ${spoNames[0]}`
+        );
+      } else {
+        onNotify?.(`Mengunduh ${tandaName}`);
+      }
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Gagal membuat file PDF Stempel SPO.'
+        err instanceof Error ? err.message : 'Gagal membuat file Tanda Terima / SPO Stemp.'
       );
     } finally {
-      setIsDownloadingPdf(false);
+      setIsDownloading(false);
     }
   };
 
@@ -158,7 +255,7 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
       <div
         className="xl:hidden grid grid-cols-2 gap-2 p-1 rounded-xl bg-white border border-slate-200 shadow-xs"
         role="tablist"
-        aria-label="Tampilan Mobile Stempel SPO"
+        aria-label="Tampilan Mobile Buat Tanda Terima"
       >
         <button
           type="button"
@@ -201,10 +298,11 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Stamp className="w-4 h-4 text-[#1E3A5F]" aria-hidden="true" />
-                  <span>Upload Dokumen SPO OLXMobbi</span>
+                  <span>Upload SPO OLXMobbi</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Khusus klien OLXMobbi · Parsing otomatis tanpa menyimpan ke Arsip/Cloud
+                  Otomatis membuat <strong>Tanda Terima</strong> &amp; menempel stempel pada{' '}
+                  <strong>SPO Stemp</strong>
                 </p>
               </div>
               <button
@@ -250,7 +348,7 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
               </div>
               <p className="text-xs font-semibold text-slate-800">
                 {isReadingPdf
-                  ? 'Membaca teks PDF SPO...'
+                  ? 'Membaca teks PDF SPO & menyiapkan stempel...'
                   : 'Tarik & lepas file PDF SPO OLXMobbi di sini'}
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
@@ -331,7 +429,7 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
           {/* Card 2: Data Header & Klien */}
           <section className="pmp-card rounded-2xl p-5 space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Informasi Dokumen &amp; Kendaraan
+              Informasi Tanda Terima &amp; Kendaraan
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -560,7 +658,7 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
             )}
           </section>
 
-          {/* Card 4: Ongkos Kerja, Total & Terbilang (Semua Opsional / Default Kosong) */}
+          {/* Card 4: Ongkos Kerja, Total & Terbilang */}
           <section className="pmp-card rounded-2xl p-5 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
               Ongkos Kerja, Total &amp; Terbilang (Opsional)
@@ -646,45 +744,212 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
           </section>
         </div>
 
-        {/* PANEL KANAN: Live Preview Kertas A4 + Download PDF */}
+        {/* PANEL KANAN: Live Preview (2 Tab: Tanda Terima & SPO Stemp) + Dropdown Format & Download */}
         <div
           className={`min-w-0 xl:col-span-7 ${
             mobileTab === 'PREVIEW' ? 'block' : 'hidden xl:block'
           }`}
         >
           <div className="bg-[#E8EDF3] rounded-2xl p-3 sm:p-4 border border-slate-200 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-900">
-                  Live Preview A4 — Stempel SPO OLXMobbi
-                </div>
-                <div
-                  className="text-[11px] font-mono text-slate-600 truncate tabular-nums"
-                  title={targetFilename}
+            {/* Top Bar: Preview Tabs + Format Dropdown + Download Button */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
+              {/* 2 Tab Switch: Preview Tanda Terima vs Preview SPO Stemp */}
+              <div
+                className="inline-flex items-center p-1 rounded-xl bg-white border border-slate-200 shadow-2xs"
+                role="tablist"
+                aria-label="Pilih Pratinjau Dokumen"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewTab === 'TANDA_TERIMA'}
+                  onClick={() => setPreviewTab('TANDA_TERIMA')}
+                  data-testid="preview-tab-tanda-terima"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    previewTab === 'TANDA_TERIMA'
+                      ? 'bg-[#1E3A5F] text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
                 >
-                  {targetFilename} · {previewScalePercent}% · 210mm × 297mm
-                </div>
+                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Tanda Terima</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewTab === 'SPO_STEMP'}
+                  onClick={() => setPreviewTab('SPO_STEMP')}
+                  data-testid="preview-tab-spo-stemp"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] sm:min-h-0 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    previewTab === 'SPO_STEMP'
+                      ? 'bg-[#1E3A5F] text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Stamp className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>SPO Stemp</span>
+                  {hasSpoStemp && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        previewTab === 'SPO_STEMP'
+                          ? 'bg-emerald-400/25 text-emerald-200'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      Siap
+                    </span>
+                  )}
+                </button>
               </div>
 
-              <button
-                type="button"
-                disabled={isDownloadingPdf}
-                onClick={handleDownloadPdf}
-                data-testid="stempel-download-pdf-btn"
-                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[42px] sm:min-h-0 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer"
-              >
-                {isDownloadingPdf ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-                <span>{isDownloadingPdf ? 'Membuat PDF...' : 'Download PDF'}</span>
-              </button>
+              {/* Format Dropdown (PDF / JPEG) + Single Download Button */}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[40px] sm:min-h-0 bg-white border border-slate-300 rounded-lg">
+                  <span className="text-[11px] font-medium text-slate-500">Format:</span>
+                  <select
+                    aria-label="Format Download"
+                    data-testid="stempel-format-select"
+                    value={downloadFormat}
+                    onChange={(e) =>
+                      setDownloadFormat(e.target.value === 'jpeg' ? 'jpeg' : 'pdf')
+                    }
+                    className="text-xs font-bold text-slate-900 bg-transparent cursor-pointer pr-1"
+                  >
+                    <option value="pdf">PDF (.pdf)</option>
+                    <option value="jpeg">JPEG (.jpeg)</option>
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isDownloading || isRenderingSpoStemp}
+                  onClick={handleDownloadAll}
+                  data-testid="stempel-download-pdf-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] sm:min-h-0 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer"
+                >
+                  {isDownloading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isDownloading
+                      ? 'Menyiapkan...'
+                      : hasSpoStemp
+                      ? `Download 2 File (${downloadFormat.toUpperCase()})`
+                      : `Download (${downloadFormat.toUpperCase()})`}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <ScaledA4Preview onScaleChange={setPreviewScalePercent}>
-              <StempelSpoPaperPreview data={data} />
-            </ScaledA4Preview>
+            {/* Output Filenames Strip */}
+            <div className="px-2.5 py-2 rounded-xl bg-white/80 border border-slate-200 text-[11px] text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <div className="font-mono truncate" title={tandaTerimaFilename}>
+                <strong className="font-sans text-slate-800">1.</strong> {tandaTerimaFilename}
+              </div>
+              {hasSpoStemp ? (
+                <div className="font-mono truncate text-emerald-800" title={spoStempFilename}>
+                  <strong className="font-sans text-emerald-900">2.</strong> {spoStempFilename}
+                </div>
+              ) : (
+                <span className="text-slate-500 shrink-0">
+                  {previewScalePercent}% · Upload SPO PDF agar SPO Stemp ikut diunduh
+                </span>
+              )}
+            </div>
+
+            {/* Active Preview Canvas */}
+            {previewTab === 'TANDA_TERIMA' ? (
+              <ScaledA4Preview onScaleChange={setPreviewScalePercent}>
+                <StempelSpoPaperPreview data={data} />
+              </ScaledA4Preview>
+            ) : (
+              <div className="space-y-3" data-testid="spo-stemp-preview-panel">
+                {isRenderingSpoStemp ? (
+                  <div className="bg-white rounded-xl border border-slate-200 py-16 flex flex-col items-center justify-center gap-2 text-xs text-slate-600">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#1E3A5F]" aria-hidden="true" />
+                    <span>Menempelkan stempel &amp; tanda tangan pada PDF SPO...</span>
+                  </div>
+                ) : stampedSpoPages.length === 0 ? (
+                  <div className="bg-white rounded-xl border border-dashed border-slate-300 py-16 px-6 text-center space-y-2">
+                    <Stamp className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
+                    <div className="text-xs font-bold text-slate-800">
+                      Belum Ada File PDF SPO yang Diunggah
+                    </div>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                      Unggah file PDF SPO OLXMobbi di panel kiri untuk melihat pratinjau{' '}
+                      <strong>SPO Stemp</strong> dengan stempel &amp; nama Adi Bram Suryana di
+                      kolom Menyetujui.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Optional Fine-Tune Stamp Position Bar */}
+                    <div className="px-3 py-2 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                        <Move className="w-3.5 h-3.5 text-[#1E3A5F]" aria-hidden="true" />
+                        <span>Geser Posisi Stempel (mm):</span>
+                      </span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5">
+                          <span>Kiri/Kanan</span>
+                          <input
+                            type="number"
+                            step={1}
+                            min={-30}
+                            max={30}
+                            value={stampOffsetXMm}
+                            onChange={(e) => setStampOffsetXMm(Number(e.target.value) || 0)}
+                            className="w-14 px-2 py-1 text-xs font-mono bg-slate-50 border border-slate-300 rounded"
+                          />
+                        </label>
+                        <label className="inline-flex items-center gap-1.5">
+                          <span>Atas/Bawah</span>
+                          <input
+                            type="number"
+                            step={1}
+                            min={-30}
+                            max={30}
+                            value={stampOffsetYMm}
+                            onChange={(e) => setStampOffsetYMm(Number(e.target.value) || 0)}
+                            className="w-14 px-2 py-1 text-xs font-mono bg-slate-50 border border-slate-300 rounded"
+                          />
+                        </label>
+                        {(stampOffsetXMm !== 0 || stampOffsetYMm !== 0) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStampOffsetXMm(0);
+                              setStampOffsetYMm(0);
+                            }}
+                            className="text-xs font-semibold text-[#1E3A5F] hover:underline cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      {stampedSpoPages.map((p) => (
+                        <div
+                          key={p.pageNumber}
+                          className="bg-white rounded-sm shadow-md border border-slate-300 overflow-hidden"
+                        >
+                          <img
+                            src={p.jpegDataUrl}
+                            alt={`Pratinjau SPO Stemp Halaman ${p.pageNumber}`}
+                            data-testid={`spo-stemp-page-img-${p.pageNumber}`}
+                            className="w-full h-auto block"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

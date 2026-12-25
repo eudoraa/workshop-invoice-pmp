@@ -824,7 +824,7 @@ export default function App() {
                   : activePage === 'BILLING'
                   ? 'Buat Tagihan'
                   : activePage === 'STEMPEL_SPO'
-                  ? 'Buat Stempel SPO'
+                  ? 'Buat Tanda Terima'
                   : activePage === 'ADMIN_USERS'
                   ? 'Manajemen User'
                   : activePage === 'PROFILE'
@@ -840,7 +840,7 @@ export default function App() {
               </span>
             ) : activePage === 'STEMPEL_SPO' ? (
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium text-orange-800 bg-orange-50 border border-orange-200 max-w-full truncate">
-                Khusus OLXMobbi · Tanpa Arsip
+                Tanda Terima &amp; SPO Stemp · Khusus OLXMobbi
               </span>
             ) : activePage === 'ADMIN_USERS' || activePage === 'PROFILE' ? (
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium text-slate-600 bg-slate-100 border border-slate-200 max-w-full truncate">
@@ -995,7 +995,7 @@ export default function App() {
               fallback={
                 <div className="flex items-center justify-center py-16 text-xs text-slate-600 gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-[#1E3A5F]" aria-hidden="true" />
-                  <span>Memuat halaman Buat Stempel SPO...</span>
+                  <span>Memuat halaman Buat Tanda Terima...</span>
                 </div>
               }
             >

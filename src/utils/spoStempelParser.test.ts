@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   extractCleanMerkType,
+  getSpoStempFilename,
   getStempelSpoPdfFilename,
+  getTandaTerimaFilename,
   parseOlxSpoForStempel,
 } from './spoStempelParser';
+import { detectMenyetujuiStampAnchor } from './spoStempRenderer';
 
 const SAMPLE_B1643VOZ_PDFJS_TEXT = `
 PT.SERASI MITRA MOBIL
@@ -111,13 +114,54 @@ test('extractCleanMerkType handles common 2-word and hyphenated models cleanly',
   assert.equal(extractCleanMerkType('Nissan X-Trail 2.5 CVT'), 'NISSAN X-TRAIL');
 });
 
-test('getStempelSpoPdfFilename formats filename cleanly with and without noPolisi', () => {
+test('filename helpers generate Tanda Terima and SPO Stemp names for PDF and JPEG', () => {
+  assert.equal(
+    getTandaTerimaFilename('B1643VOZ', 'pdf'),
+    'Tanda Terima B1643VOZ - CV PERKASA MANDIRI PUTRA.pdf'
+  );
+  assert.equal(
+    getTandaTerimaFilename('B1643VOZ', 'jpeg'),
+    'Tanda Terima B1643VOZ - CV PERKASA MANDIRI PUTRA.jpeg'
+  );
+  assert.equal(
+    getTandaTerimaFilename('', 'pdf'),
+    'Tanda Terima - CV PERKASA MANDIRI PUTRA.pdf'
+  );
+  assert.equal(
+    getSpoStempFilename('B1643VOZ', 'pdf'),
+    'SPO Stemp B1643VOZ - CV PERKASA MANDIRI PUTRA.pdf'
+  );
+  assert.equal(
+    getSpoStempFilename('B1643VOZ', 'jpeg'),
+    'SPO Stemp B1643VOZ - CV PERKASA MANDIRI PUTRA.jpeg'
+  );
+  assert.equal(
+    getSpoStempFilename('B1643VOZ', 'jpeg', 'Hal 2'),
+    'SPO Stemp B1643VOZ - CV PERKASA MANDIRI PUTRA Hal 2.jpeg'
+  );
   assert.equal(
     getStempelSpoPdfFilename('B1643VOZ'),
-    'Stempel SPO B1643VOZ - CV PERKASA MANDIRI PUTRA.pdf'
+    'Tanda Terima B1643VOZ - CV PERKASA MANDIRI PUTRA.pdf'
   );
-  assert.equal(
-    getStempelSpoPdfFilename(''),
-    'Stempel SPO - CV PERKASA MANDIRI PUTRA.pdf'
+});
+
+test('detectMenyetujuiStampAnchor locates rightmost Menyetujui / line column accurately', () => {
+  const anchor = detectMenyetujuiStampAnchor(
+    [
+      { str: 'Pemohon,', x: 88.4, y: 244, width: 50.1, height: 11 },
+      { str: '(_____________________)', x: 51.8, y: 144.5, width: 123.4, height: 10 },
+      { str: 'Mengetahui', x: 267.4, y: 244.5, width: 52.3, height: 10 },
+      { str: '(_____________________)', x: 234.3, y: 144.5, width: 123.4, height: 10 },
+      { str: 'Menyetujui', x: 449.3, y: 244.5, width: 48.4, height: 10 },
+      { str: '(_____________________)', x: 418.3, y: 144.5, width: 123.4, height: 10 },
+      { str: 'Penerima Order', x: 442.9, y: 124.5, width: 71.1, height: 10 },
+    ],
+    595,
+    842
   );
+
+  assert.equal(anchor.detectedFromPdfText, true);
+  assert.ok(Math.abs(anchor.centerXRatio - 0.8067) < 0.01);
+  assert.ok(Math.abs(anchor.lineTopYRatio - 0.8283) < 0.01);
+  assert.ok(Math.abs(anchor.menyetujuiTopYRatio - 0.7096) < 0.01);
 });

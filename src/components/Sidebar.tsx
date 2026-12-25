@@ -254,8 +254,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onSelectPage('STEMPEL_SPO');
                 if (isMobile) onCloseMobileDrawer();
               }}
-              title="Buat Stempel SPO"
-              aria-label="Buat Stempel SPO"
+              title="Buat Tanda Terima"
+              aria-label="Buat Tanda Terima"
               aria-current={activePage === 'STEMPEL_SPO' ? 'page' : undefined}
               data-testid={isMobile ? 'mobile-sidebar-stempel-spo' : 'sidebar-stempel-spo'}
               className={`relative w-full flex items-center rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer min-h-[44px] lg:min-h-0 ${
@@ -270,7 +270,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className="w-1 h-4 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
               )}
               <Stamp className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {expanded && <span className="truncate">Buat Stempel SPO</span>}
+              {expanded && <span className="truncate">Buat Tanda Terima</span>}
             </button>
           </div>
 

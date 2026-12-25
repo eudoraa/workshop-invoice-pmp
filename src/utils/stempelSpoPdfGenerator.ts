@@ -1,7 +1,14 @@
 import { jsPDF } from 'jspdf';
 import { PMP_LOGO_BASE64 } from '../components/PmpMonogramLogo';
 import { StempelSpoData } from '../types/stempelSpo';
-import { getStempelSpoPdfFilename } from './spoStempelParser';
+import {
+  getTandaTerimaFilename,
+  StempelDownloadFormat,
+} from './spoStempelParser';
+import {
+  renderPdfBytesToJpegDataUrls,
+  triggerDataUrlDownload,
+} from './spoStempRenderer';
 
 const STAMP_ASSET_URL = '/assets/tanda-tangan-stamp.png';
 let cachedStampDataUrl: string | null = null;
@@ -497,12 +504,31 @@ export function createStempelSpoPdfDocument(
 }
 
 /**
- * Loads the transparent stamp PNG and downloads the 1-page A4 Stempel SPO PDF.
+ * Loads the transparent stamp PNG and downloads the 1-page A4 Tanda Terima
+ * in either PDF (native vector) or JPEG (2.5x high-DPI raster of the exact vector PDF).
  */
-export async function generateAndDownloadStempelSpoPdf(data: StempelSpoData): Promise<string> {
+export async function generateAndDownloadTandaTerima(
+  data: StempelSpoData,
+  format: StempelDownloadFormat = 'pdf'
+): Promise<string> {
   const stampDataUrl = await loadStampPngDataUrl();
   const doc = createStempelSpoPdfDocument(data, stampDataUrl);
-  const filename = getStempelSpoPdfFilename(data.noPolisi);
+  const filename = getTandaTerimaFilename(data.noPolisi, format);
+
+  if (format === 'jpeg') {
+    const bytes = doc.output('arraybuffer');
+    const jpegUrls = await renderPdfBytesToJpegDataUrls(bytes, 2.5);
+    if (!jpegUrls[0]) {
+      throw new Error('Gagal merender Tanda Terima ke format JPEG.');
+    }
+    triggerDataUrlDownload(jpegUrls[0], filename);
+    return filename;
+  }
+
   doc.save(filename);
   return filename;
+}
+
+export async function generateAndDownloadStempelSpoPdf(data: StempelSpoData): Promise<string> {
+  return generateAndDownloadTandaTerima(data, 'pdf');
 }
