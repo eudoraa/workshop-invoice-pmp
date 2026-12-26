@@ -106,6 +106,8 @@ import {
   markInvoicesAsBilledInCloud,
   parseSavedInvoicePayload,
   saveInvoiceToCloud,
+  updateBillingRecapInvoicesInCloud,
+  updateRecapMembershipLocally,
   upsertSavedRecordLocally,
 } from './utils/invoiceStorage';
 
@@ -703,6 +705,30 @@ export default function App() {
     );
   };
 
+  const handleUpdateRecapInvoices = async (
+    tagihanNumber: string,
+    addedIds: string[],
+    removedIds: string[]
+  ) => {
+    try {
+      await updateBillingRecapInvoicesInCloud(tagihanNumber, addedIds, removedIds);
+      setArchivedInvoices((prev) =>
+        updateRecapMembershipLocally(prev, tagihanNumber, addedIds, removedIds)
+      );
+      const parts: string[] = [];
+      if (addedIds.length > 0) parts.push(`${addedIds.length} ditambah`);
+      if (removedIds.length > 0) parts.push(`${removedIds.length} dikeluarkan`);
+      setToastMessage(
+        parts.length > 0
+          ? `Rekapan Tagihan #${tagihanNumber} diperbarui (${parts.join(', ')}).`
+          : `Rekapan Tagihan #${tagihanNumber} tidak mengalami perubahan.`
+      );
+    } catch (err) {
+      refreshArchive().catch(() => {});
+      throw err;
+    }
+  };
+
   const handleToggleCalculatorDesktop = () => {
     setIsCalculatorOpen((prev) => {
       if (prev) {
@@ -809,6 +835,7 @@ export default function App() {
             onOpenArchivedInvoice={handleOpenArchivedInvoice}
             onDeleteArchivedInvoice={handleDeleteArchivedInvoice}
             onMarkInvoicesBilled={handleMarkInvoicesBilled}
+            onUpdateRecapInvoices={handleUpdateRecapInvoices}
             activeDraft={activeDraft}
             invoiceData={invoiceData}
             pkbData={pkbData}
@@ -1080,6 +1107,7 @@ export default function App() {
                 onRefresh={refreshArchive}
                 onOpenInvoice={handleOpenArchivedInvoice}
                 onDeleteInvoice={handleDeleteArchivedInvoice}
+                onUpdateRecapInvoices={handleUpdateRecapInvoices}
                 onNavigateToCreate={() => handleSelectPage('INVOICE')}
                 isSettingsModalOpen={isSheetsSettingsModalOpen}
                 onOpenSettingsModal={() => setIsSheetsSettingsModalOpen(true)}

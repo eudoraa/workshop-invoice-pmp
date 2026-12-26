@@ -611,6 +611,68 @@ export function applyBilledStatusLocally(
   );
 }
 
+/**
+ * Computes added and removed invoice IDs when editing a billing recap's membership.
+ */
+export function computeRecapMembershipDiff(
+  originalIds: string[],
+  nextIds: string[]
+): {
+  addedIds: string[];
+  removedIds: string[];
+  hasChanges: boolean;
+} {
+  const origSet = new Set(originalIds.map((id) => String(id).trim()).filter(Boolean));
+  const nextSet = new Set(nextIds.map((id) => String(id).trim()).filter(Boolean));
+
+  const addedIds: string[] = [];
+  for (const id of nextSet) {
+    if (!origSet.has(id)) {
+      addedIds.push(id);
+    }
+  }
+
+  const removedIds: string[] = [];
+  for (const id of origSet) {
+    if (!nextSet.has(id)) {
+      removedIds.push(id);
+    }
+  }
+
+  return {
+    addedIds,
+    removedIds,
+    hasChanges: addedIds.length > 0 || removedIds.length > 0,
+  };
+}
+
+/**
+ * Applies recap membership edits locally:
+ * - Invoices in addedIds receive "Sudah direkap #<tagihanNumber>"
+ * - Invoices in removedIds are reset back to "-" (unbilled)
+ */
+export function updateRecapMembershipLocally(
+  records: SavedInvoiceRecord[],
+  tagihanNumber: string | number,
+  addedIds: string[],
+  removedIds: string[]
+): SavedInvoiceRecord[] {
+  const addSet = new Set(addedIds.map((id) => String(id).trim()).filter(Boolean));
+  const removeSet = new Set(removedIds.map((id) => String(id).trim()).filter(Boolean));
+  if (addSet.size === 0 && removeSet.size === 0) return records;
+
+  const statusLabel = formatBillingStatus(tagihanNumber);
+  return records.map((rec) => {
+    if (removeSet.has(rec.id)) {
+      return { ...rec, statusTagihan: '-' };
+    }
+    if (addSet.has(rec.id)) {
+      return { ...rec, statusTagihan: statusLabel };
+    }
+    return rec;
+  });
+}
+
 function resolveActiveUrlOrThrow(customUrl?: string): string {
   const candidate = (customUrl ?? getConfiguredSheetUrl().url).trim();
   if (!candidate) {
@@ -919,6 +981,83 @@ export async function markInvoicesAsBilledInCloud(
   }
 
   return statusLabel;
+}
+
+/**
+ * Updates billing recap membership in Supabase `public.invoices` by adding
+ * selected unbilled invoices to the recap and/or removing (taking out)
+ * existing invoices back to unbilled status ("-").
+ */
+export async function updateBillingRecapInvoicesInCloud(
+  tagihanNumber: string | number,
+  addedIds: string[],
+  removedIds: string[]
+): Promise<{ statusLabel: string; addedCount: number; removedCount: number }> {
+  const supabase = requireSupabaseClient();
+  const cleanNumber = String(tagihanNumber ?? '')
+    .trim()
+    .replace(/^#+/, '')
+    .trim();
+
+  if (!cleanNumber) {
+    throw new Error('Nomor Tagihan tidak valid.');
+  }
+
+  const cleanAdded = Array.from(
+    new Set(addedIds.map((id) => String(id).trim()).filter(Boolean))
+  );
+  const cleanRemoved = Array.from(
+    new Set(removedIds.map((id) => String(id).trim()).filter(Boolean))
+  );
+
+  const statusLabel = formatBillingStatus(cleanNumber);
+  if (cleanAdded.length === 0 && cleanRemoved.length === 0) {
+    return { statusLabel, addedCount: 0, removedCount: 0 };
+  }
+
+  const { data: userData } = await supabase.auth.getUser();
+  const userId = userData.user?.id ?? null;
+  const nowIso = new Date().toISOString();
+
+  if (cleanRemoved.length > 0) {
+    const { error } = await supabase
+      .from('invoices')
+      .update({
+        status_tagihan: '-',
+        updated_by: userId,
+        updated_at: nowIso,
+      })
+      .in('id', cleanRemoved);
+
+    if (error) {
+      throw new Error(
+        `Gagal mengeluarkan invoice dari rekapan di Supabase: ${error.message}`
+      );
+    }
+  }
+
+  if (cleanAdded.length > 0) {
+    const { error } = await supabase
+      .from('invoices')
+      .update({
+        status_tagihan: statusLabel,
+        updated_by: userId,
+        updated_at: nowIso,
+      })
+      .in('id', cleanAdded);
+
+    if (error) {
+      throw new Error(
+        `Gagal menambahkan invoice ke rekapan di Supabase: ${error.message}`
+      );
+    }
+  }
+
+  return {
+    statusLabel,
+    addedCount: cleanAdded.length,
+    removedCount: cleanRemoved.length,
+  };
 }
 
 export const APPS_SCRIPT_TEMPLATE = `function doGet() {

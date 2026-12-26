@@ -60,6 +60,11 @@ interface MobileAppShellProps {
   onOpenArchivedInvoice: (record: SavedInvoiceRecord) => void;
   onDeleteArchivedInvoice: (record: SavedInvoiceRecord) => Promise<void>;
   onMarkInvoicesBilled: (ids: string[], tagihanNumber: string) => Promise<void>;
+  onUpdateRecapInvoices: (
+    tagihanNumber: string,
+    addedIds: string[],
+    removedIds: string[]
+  ) => Promise<void>;
   activeDraft: ActiveDraftSummary | null;
   invoiceData: InvoiceData;
   pkbData: PkbData;
@@ -101,6 +106,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
   onOpenArchivedInvoice,
   onDeleteArchivedInvoice,
   onMarkInvoicesBilled,
+  onUpdateRecapInvoices,
   activeDraft,
   invoiceData,
   pkbData,
@@ -177,6 +183,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             onRefresh={onRefreshArchive}
             onOpenInvoice={onOpenArchivedInvoice}
             onDeleteInvoice={onDeleteArchivedInvoice}
+            onUpdateRecapInvoices={onUpdateRecapInvoices}
             onNotify={onNotify}
           />
         )}

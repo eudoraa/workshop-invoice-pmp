@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Check,
   Download,
   Eye,
   FileDown,
   FileSpreadsheet,
   Loader2,
+  MinusCircle,
   Pencil,
+  PlusCircle,
   RefreshCw,
   Search,
   Trash2,
@@ -17,9 +20,14 @@ import {
   generateAndDownloadBillingPdf,
 } from '../../utils/billingPdfGenerator';
 import { generateBillingExcel } from '../../utils/billingExcelGenerator';
-import { BillingRecapGroup, groupBilledRecaps } from '../../utils/dashboardLogic';
+import {
+  BillingRecapGroup,
+  groupBilledRecaps,
+  sortRecordsByNoInvoiceAsc,
+} from '../../utils/dashboardLogic';
 import { formatCurrencyComma } from '../../utils/invoiceLogic';
 import {
+  computeRecapMembershipDiff,
   filterSavedInvoices,
   getRecordDisplayModel,
   getRecordDisplayNoSpo,
@@ -39,6 +47,11 @@ interface MobileArchiveViewProps {
   onRefresh: () => Promise<void>;
   onOpenInvoice: (record: SavedInvoiceRecord) => void;
   onDeleteInvoice: (record: SavedInvoiceRecord) => Promise<void>;
+  onUpdateRecapInvoices: (
+    tagihanNumber: string,
+    addedIds: string[],
+    removedIds: string[]
+  ) => Promise<void>;
   onNotify: (msg: string) => void;
 }
 
@@ -51,6 +64,7 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
   onRefresh,
   onOpenInvoice,
   onDeleteInvoice,
+  onUpdateRecapInvoices,
   onNotify,
 }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -61,7 +75,13 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
   const [busyRecapKey, setBusyRecapKey] = useState<string | null>(null);
-  const [detailRecap, setDetailRecap] = useState<BillingRecapGroup | null>(null);
+  const [detailRecapTagihan, setDetailRecapTagihan] = useState<string | null>(null);
+  const [editingRecapTagihan, setEditingRecapTagihan] = useState<string | null>(null);
+  const [draftRecapIds, setDraftRecapIds] = useState<string[]>([]);
+  const [recapEditTab, setRecapEditTab] = useState<'INCLUDED' | 'ADD'>('INCLUDED');
+  const [recapEditSearch, setRecapEditSearch] = useState<string>('');
+  const [recapEditClientFilter, setRecapEditClientFilter] = useState<'ALL' | ClientPresetId>('ALL');
+  const [isSavingRecapEdit, setIsSavingRecapEdit] = useState<boolean>(false);
 
   const filtered = useMemo(
     () => filterSavedInvoices(records, searchQuery, clientFilter),
@@ -69,6 +89,104 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
   );
 
   const recaps = useMemo(() => groupBilledRecaps(records), [records]);
+
+  const detailRecap = useMemo(
+    () =>
+      detailRecapTagihan
+        ? recaps.find((r) => r.tagihanNumber === detailRecapTagihan) ?? null
+        : null,
+    [recaps, detailRecapTagihan]
+  );
+
+  const editingRecapGroup = useMemo(
+    () =>
+      editingRecapTagihan
+        ? recaps.find((r) => r.tagihanNumber === editingRecapTagihan) ?? null
+        : null,
+    [recaps, editingRecapTagihan]
+  );
+
+  const originalRecapIds = useMemo(
+    () => (editingRecapGroup ? editingRecapGroup.records.map((r) => r.id) : []),
+    [editingRecapGroup]
+  );
+  const originalRecapIdSet = useMemo(() => new Set(originalRecapIds), [originalRecapIds]);
+  const draftRecapIdSet = useMemo(() => new Set(draftRecapIds), [draftRecapIds]);
+
+  const draftIncludedRecords = useMemo(
+    () => sortRecordsByNoInvoiceAsc(records.filter((r) => draftRecapIdSet.has(r.id))),
+    [records, draftRecapIdSet]
+  );
+
+  const draftTotalNominal = useMemo(
+    () =>
+      draftIncludedRecords.reduce(
+        (sum, rec) => sum + Math.round(Number(rec.grandTotal) || 0),
+        0
+      ),
+    [draftIncludedRecords]
+  );
+
+  const recapEditDiff = useMemo(
+    () => computeRecapMembershipDiff(originalRecapIds, draftRecapIds),
+    [originalRecapIds, draftRecapIds]
+  );
+
+  const eligibleToAddRecords = useMemo(() => {
+    if (!editingRecapTagihan) return [];
+    const candidates = records.filter(
+      (rec) =>
+        !draftRecapIdSet.has(rec.id) &&
+        (!hasBillingStatus(rec.statusTagihan) || originalRecapIdSet.has(rec.id))
+    );
+    return sortRecordsByNoInvoiceAsc(
+      filterSavedInvoices(candidates, recapEditSearch, recapEditClientFilter)
+    );
+  }, [
+    editingRecapTagihan,
+    records,
+    draftRecapIdSet,
+    originalRecapIdSet,
+    recapEditSearch,
+    recapEditClientFilter,
+  ]);
+
+  const handleOpenEditRecap = (recap: BillingRecapGroup) => {
+    setEditingRecapTagihan(recap.tagihanNumber);
+    setDraftRecapIds(recap.records.map((r) => r.id));
+    setRecapEditTab('INCLUDED');
+    setRecapEditSearch('');
+    setRecapEditClientFilter(
+      recap.clientGroup === 'GOFLEET'
+        ? 'GOFLEET'
+        : recap.clientGroup === 'OLX'
+        ? 'OLX'
+        : 'ALL'
+    );
+  };
+
+  const handleSaveRecapEdit = async () => {
+    if (!editingRecapTagihan || isSavingRecapEdit) return;
+    if (!recapEditDiff.hasChanges) {
+      setEditingRecapTagihan(null);
+      return;
+    }
+    setIsSavingRecapEdit(true);
+    try {
+      await onUpdateRecapInvoices(
+        editingRecapTagihan,
+        recapEditDiff.addedIds,
+        recapEditDiff.removedIds
+      );
+      setEditingRecapTagihan(null);
+    } catch (err: unknown) {
+      onNotify(
+        err instanceof Error ? err.message : 'Gagal menyimpan perubahan rekapan.'
+      );
+    } finally {
+      setIsSavingRecapEdit(false);
+    }
+  };
 
   const parsedPreview = useMemo(() => {
     if (!previewRecord) return null;
@@ -329,7 +447,7 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
               <div key={recap.tagihanNumber} className="m-card p-4 space-y-3">
                 <button
                   type="button"
-                  onClick={() => setDetailRecap(recap)}
+                  onClick={() => setDetailRecapTagihan(recap.tagihanNumber)}
                   className="w-full text-left flex items-start justify-between gap-2"
                 >
                   <div>
@@ -362,7 +480,20 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
                   </div>
                 </button>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={busyRecapKey !== null}
+                    onClick={() => handleOpenEditRecap(recap)}
+                    className="min-h-[42px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                    style={{
+                      backgroundColor: 'var(--m-accent-primary)',
+                      color: 'var(--m-accent-on-primary)',
+                    }}
+                  >
+                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Edit</span>
+                  </button>
                   <button
                     type="button"
                     disabled={busyRecapKey !== null}
@@ -375,7 +506,7 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
                     }}
                   >
                     <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Download PDF</span>
+                    <span>PDF</span>
                   </button>
                   <button
                     type="button"
@@ -392,7 +523,7 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
                     ) : (
                       <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
-                    <span>Download Excel</span>
+                    <span>Excel</span>
                   </button>
                 </div>
               </div>
@@ -585,7 +716,7 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
       {/* Recap Detail Sheet */}
       <MobileSheet
         isOpen={detailRecap !== null}
-        onClose={() => setDetailRecap(null)}
+        onClose={() => setDetailRecapTagihan(null)}
         title={detailRecap ? `Rincian Tagihan #${detailRecap.tagihanNumber}` : 'Rincian Rekapan'}
         subtitle={
           detailRecap
@@ -594,24 +725,220 @@ export const MobileArchiveView: React.FC<MobileArchiveViewProps> = ({
         }
       >
         {detailRecap && (
-          <div className="space-y-2">
-            {detailRecap.records.map((inv) => (
-              <div
-                key={inv.id}
-                className="p-3 rounded-xl flex items-center justify-between gap-2 text-xs"
-                style={{ backgroundColor: 'var(--m-bg-subtle)' }}
-              >
-                <div className="min-w-0">
-                  <div className="font-bold tabular-nums">{inv.noInvoice}</div>
-                  <div className="text-[11px] truncate" style={{ color: 'var(--m-text-muted)' }}>
-                    {inv.noPolisi} · {getRecordDisplayModel(inv)}
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                const target = detailRecap;
+                setDetailRecapTagihan(null);
+                handleOpenEditRecap(target);
+              }}
+              className="w-full min-h-[42px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              style={{
+                backgroundColor: 'var(--m-accent-primary)',
+                color: 'var(--m-accent-on-primary)',
+              }}
+            >
+              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Edit Rekapan (Tambah / Keluarkan)</span>
+            </button>
+            <div className="space-y-2">
+              {detailRecap.records.map((inv) => (
+                <div
+                  key={inv.id}
+                  className="p-3 rounded-xl flex items-center justify-between gap-2 text-xs"
+                  style={{ backgroundColor: 'var(--m-bg-subtle)' }}
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold tabular-nums">{inv.noInvoice}</div>
+                    <div className="text-[11px] truncate" style={{ color: 'var(--m-text-muted)' }}>
+                      {inv.noPolisi} · {getRecordDisplayModel(inv)}
+                    </div>
+                  </div>
+                  <div className="font-bold tabular-nums shrink-0">
+                    Rp {formatCurrencyComma(inv.grandTotal)}
                   </div>
                 </div>
-                <div className="font-bold tabular-nums shrink-0">
-                  Rp {formatCurrencyComma(inv.grandTotal)}
+              ))}
+            </div>
+          </div>
+        )}
+      </MobileSheet>
+
+      {/* Edit Recap Sheet */}
+      <MobileSheet
+        isOpen={editingRecapTagihan !== null && editingRecapGroup !== null}
+        onClose={() => !isSavingRecapEdit && setEditingRecapTagihan(null)}
+        title={editingRecapTagihan ? `Edit Tagihan #${editingRecapTagihan}` : 'Edit Rekapan'}
+        subtitle={`${draftIncludedRecords.length} invoice · Rp ${formatCurrencyComma(draftTotalNominal)}`}
+      >
+        {editingRecapTagihan && (
+          <div className="space-y-3">
+            <SlidingSegmentedTabs
+              leftLabel={`Di Rekapan (${draftIncludedRecords.length})`}
+              rightLabel={`Tambah (${eligibleToAddRecords.length})`}
+              activeIndex={recapEditTab === 'ADD' ? 1 : 0}
+              onChange={(idx) => setRecapEditTab(idx === 1 ? 'ADD' : 'INCLUDED')}
+              ariaLabel="Pilih tab edit rekapan"
+            />
+
+            {recapEditTab === 'INCLUDED' ? (
+              <div className="space-y-2 max-h-[45vh] overflow-y-auto">
+                {draftIncludedRecords.length === 0 ? (
+                  <div
+                    className="p-4 rounded-xl text-xs text-center leading-relaxed"
+                    style={{
+                      backgroundColor: 'var(--m-badge-warning-bg)',
+                      color: 'var(--m-badge-warning-text)',
+                    }}
+                  >
+                    Semua invoice dikeluarkan. Jika disimpan, Rekapan #{editingRecapTagihan} akan
+                    dihapus dan semua invoice kembali ke Belum Direkap.
+                  </div>
+                ) : (
+                  draftIncludedRecords.map((inv) => (
+                    <div
+                      key={inv.id}
+                      className="p-3 rounded-xl flex items-center justify-between gap-2 text-xs"
+                      style={{ backgroundColor: 'var(--m-bg-subtle)' }}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold tabular-nums">{inv.noInvoice}</div>
+                        <div className="text-[11px] truncate" style={{ color: 'var(--m-text-muted)' }}>
+                          {inv.noPolisi} · Rp {formatCurrencyComma(inv.grandTotal)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSavingRecapEdit}
+                        onClick={() =>
+                          setDraftRecapIds((prev) => prev.filter((item) => item !== inv.id))
+                        }
+                        className="px-2.5 py-1.5 min-h-[36px] rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+                        style={{
+                          backgroundColor: 'var(--m-badge-danger-bg)',
+                          color: 'var(--m-badge-danger-text)',
+                        }}
+                      >
+                        <MinusCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Keluarkan</span>
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <input
+                  type="search"
+                  value={recapEditSearch}
+                  onChange={(e) => setRecapEditSearch(e.target.value)}
+                  placeholder="Cari No. Invoice, No. Polisi, atau Mobil..."
+                  className="w-full min-h-[40px] px-3.5 rounded-xl text-xs outline-none"
+                  style={{
+                    backgroundColor: 'var(--m-bg-subtle)',
+                    border: '1px solid var(--m-border-hairline)',
+                    color: 'var(--m-text-primary)',
+                  }}
+                />
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {(['ALL', 'GOFLEET', 'OLX'] as const).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setRecapEditClientFilter(preset)}
+                      className="px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0"
+                      style={{
+                        backgroundColor:
+                          recapEditClientFilter === preset
+                            ? 'var(--m-accent-primary)'
+                            : 'var(--m-bg-subtle)',
+                        color:
+                          recapEditClientFilter === preset
+                            ? 'var(--m-accent-on-primary)'
+                            : 'var(--m-text-secondary)',
+                      }}
+                    >
+                      {preset === 'ALL' ? 'Semua' : preset === 'GOFLEET' ? 'GoFleet' : 'OLXMobbi'}
+                    </button>
+                  ))}
+                </div>
+                <div className="space-y-2 max-h-[38vh] overflow-y-auto">
+                  {eligibleToAddRecords.length === 0 ? (
+                    <div
+                      className="p-4 rounded-xl text-xs text-center"
+                      style={{ color: 'var(--m-text-muted)' }}
+                    >
+                      Tidak ada invoice belum direkap yang cocok.
+                    </div>
+                  ) : (
+                    eligibleToAddRecords.map((inv) => (
+                      <div
+                        key={inv.id}
+                        className="p-3 rounded-xl flex items-center justify-between gap-2 text-xs"
+                        style={{ backgroundColor: 'var(--m-bg-subtle)' }}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold tabular-nums">{inv.noInvoice}</div>
+                          <div className="text-[11px] truncate" style={{ color: 'var(--m-text-muted)' }}>
+                            {inv.noPolisi} · Rp {formatCurrencyComma(inv.grandTotal)}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isSavingRecapEdit}
+                          onClick={() =>
+                            setDraftRecapIds((prev) =>
+                              prev.includes(inv.id) ? prev : [...prev, inv.id]
+                            )
+                          }
+                          className="px-2.5 py-1.5 min-h-[36px] rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+                          style={{
+                            backgroundColor: 'var(--m-accent-primary)',
+                            color: 'var(--m-accent-on-primary)',
+                          }}
+                        >
+                          <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Tambah</span>
+                        </button>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
-            ))}
+            )}
+
+            <div className="pt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={isSavingRecapEdit}
+                onClick={() => setEditingRecapTagihan(null)}
+                className="min-h-[44px] rounded-xl text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--m-bg-subtle)',
+                  color: 'var(--m-text-primary)',
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!recapEditDiff.hasChanges || isSavingRecapEdit}
+                onClick={handleSaveRecapEdit}
+                className="min-h-[44px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-45"
+                style={{
+                  backgroundColor: 'var(--m-accent-primary)',
+                  color: 'var(--m-accent-on-primary)',
+                }}
+              >
+                {isSavingRecapEdit ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>Simpan</span>
+              </button>
+            </div>
           </div>
         )}
       </MobileSheet>

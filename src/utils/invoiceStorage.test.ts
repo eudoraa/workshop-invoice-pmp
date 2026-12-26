@@ -4,6 +4,7 @@ import { createInitialInvoiceData, applyClientPreset, updateNoInvoice } from './
 import {
   applyBilledStatusLocally,
   buildSavedInvoiceRecord,
+  computeRecapMembershipDiff,
   filterSavedInvoices,
   filterUnbilledInvoices,
   formatBillingStatus,
@@ -11,6 +12,7 @@ import {
   hasBillingStatus,
   normalizeCloudRecords,
   parseSavedInvoicePayload,
+  updateRecapMembershipLocally,
   upsertSavedRecordLocally,
   validateSheetWebAppUrl,
 } from './invoiceStorage';
@@ -249,4 +251,48 @@ test('strictly separates No. SPO from No. SPK and recovers real PO, Model Kendar
   assert.equal(normalized.model, 'TOYOTA CALYA 1.2 G');
   assert.equal(normalized.modelKendaraan, 'TOYOTA CALYA 1.2 G');
   assert.equal(normalized.tanggalSpo, '12/11/2026');
+});
+
+test('computeRecapMembershipDiff and updateRecapMembershipLocally add and remove invoices from a billing recap accurately', () => {
+  const r1 = buildSavedInvoiceRecord(
+    updateNoInvoice(createInitialInvoiceData('2026-12-06'), 'PMP20269001'),
+    'newgen',
+    { existingStatusTagihan: 'Sudah direkap #95' }
+  );
+  const r2 = buildSavedInvoiceRecord(
+    updateNoInvoice(createInitialInvoiceData('2026-12-06'), 'PMP20269002'),
+    'newgen',
+    { existingStatusTagihan: 'Sudah direkap #95' }
+  );
+  const r3 = buildSavedInvoiceRecord(
+    updateNoInvoice(createInitialInvoiceData('2026-12-06'), 'PMP20269003'),
+    'newgen'
+  );
+  const rOther = buildSavedInvoiceRecord(
+    updateNoInvoice(createInitialInvoiceData('2026-12-06'), 'PMP20269004'),
+    'newgen',
+    { existingStatusTagihan: 'Sudah direkap #94' }
+  );
+
+  const diff = computeRecapMembershipDiff([r1.id, r2.id], [r1.id, r3.id]);
+  assert.equal(diff.hasChanges, true);
+  assert.deepEqual(diff.addedIds, [r3.id]);
+  assert.deepEqual(diff.removedIds, [r2.id]);
+
+  const noChange = computeRecapMembershipDiff([r1.id, r2.id], [r2.id, r1.id]);
+  assert.equal(noChange.hasChanges, false);
+  assert.deepEqual(noChange.addedIds, []);
+  assert.deepEqual(noChange.removedIds, []);
+
+  const updated = updateRecapMembershipLocally(
+    [r1, r2, r3, rOther],
+    '95',
+    diff.addedIds,
+    diff.removedIds
+  );
+
+  assert.equal(updated.find((r) => r.id === r1.id)?.statusTagihan, 'Sudah direkap #95');
+  assert.equal(updated.find((r) => r.id === r2.id)?.statusTagihan, '-');
+  assert.equal(updated.find((r) => r.id === r3.id)?.statusTagihan, 'Sudah direkap #95');
+  assert.equal(updated.find((r) => r.id === rOther.id)?.statusTagihan, 'Sudah direkap #94');
 });

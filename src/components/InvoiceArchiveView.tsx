@@ -14,7 +14,9 @@ import {
   FileSpreadsheet,
   History,
   Loader2,
+  MinusCircle,
   Pencil,
+  PlusCircle,
   RefreshCw,
   Search,
   Settings,
@@ -24,10 +26,15 @@ import {
 import { ClientPresetId, SavedInvoiceRecord } from '../types/invoice';
 import { formatBillingDateDmy } from '../utils/billingPdfGenerator';
 import { getClientBadgeMeta } from '../utils/clientBadge';
-import { BillingRecapGroup, groupBilledRecaps } from '../utils/dashboardLogic';
+import {
+  BillingRecapGroup,
+  groupBilledRecaps,
+  sortRecordsByNoInvoiceAsc,
+} from '../utils/dashboardLogic';
 import { formatCurrencyComma } from '../utils/invoiceLogic';
 import {
   APPS_SCRIPT_TEMPLATE,
+  computeRecapMembershipDiff,
   filterSavedInvoices,
   getConfiguredSheetUrl,
   getLocalGoogleSheetUrl,
@@ -49,6 +56,11 @@ interface InvoiceArchiveViewProps {
   onRefresh: (overrideUrl?: string) => Promise<void>;
   onOpenInvoice: (record: SavedInvoiceRecord) => void;
   onDeleteInvoice: (record: SavedInvoiceRecord) => Promise<void>;
+  onUpdateRecapInvoices: (
+    tagihanNumber: string,
+    addedIds: string[],
+    removedIds: string[]
+  ) => Promise<void>;
   onNavigateToCreate: () => void;
   isSettingsModalOpen: boolean;
   onOpenSettingsModal: () => void;
@@ -64,6 +76,7 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   onRefresh,
   onOpenInvoice,
   onDeleteInvoice,
+  onUpdateRecapInvoices,
   onNavigateToCreate,
   isSettingsModalOpen,
   onOpenSettingsModal,
@@ -83,8 +96,14 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   const [previewRecord, setPreviewRecord] = useState<SavedInvoiceRecord | null>(null);
   const [isDownloadingPreviewPdf, setIsDownloadingPreviewPdf] = useState<boolean>(false);
 
-  // Recap detail & export state
-  const [detailRecap, setDetailRecap] = useState<BillingRecapGroup | null>(null);
+  // Recap detail, edit & export state
+  const [detailRecapTagihan, setDetailRecapTagihan] = useState<string | null>(null);
+  const [editingRecapTagihan, setEditingRecapTagihan] = useState<string | null>(null);
+  const [draftRecapIds, setDraftRecapIds] = useState<string[]>([]);
+  const [recapEditSearch, setRecapEditSearch] = useState<string>('');
+  const [recapEditClientFilter, setRecapEditClientFilter] = useState<'ALL' | ClientPresetId>('ALL');
+  const [isSavingRecapEdit, setIsSavingRecapEdit] = useState<boolean>(false);
+  const [recapEditError, setRecapEditError] = useState<string>('');
   const [exportingExcelTagihan, setExportingExcelTagihan] = useState<string | null>(null);
   const [downloadingPdfTagihan, setDownloadingPdfTagihan] = useState<string | null>(null);
 
@@ -114,13 +133,23 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
   }, [isSettingsModalOpen]);
 
   useEffect(() => {
-    if (!isSettingsModalOpen && !deleteTarget && !previewRecord && !detailRecap) return;
+    if (
+      !isSettingsModalOpen &&
+      !deleteTarget &&
+      !previewRecord &&
+      !detailRecapTagihan &&
+      !editingRecapTagihan
+    ) {
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (deleteTarget && !isDeleting) {
         setDeleteTarget(null);
-      } else if (detailRecap) {
-        setDetailRecap(null);
+      } else if (editingRecapTagihan && !isSavingRecapEdit) {
+        setEditingRecapTagihan(null);
+      } else if (detailRecapTagihan) {
+        setDetailRecapTagihan(null);
       } else if (previewRecord) {
         setPreviewRecord(null);
       } else if (isSettingsModalOpen && !isSavingSettings) {
@@ -135,7 +164,9 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
     deleteTarget,
     isDeleting,
     previewRecord,
-    detailRecap,
+    detailRecapTagihan,
+    editingRecapTagihan,
+    isSavingRecapEdit,
     onCloseSettingsModal,
   ]);
 
@@ -157,6 +188,134 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
 
   // Grouped billing recaps from already-billed records
   const allRecapGroups = useMemo(() => groupBilledRecaps(records), [records]);
+
+  const detailRecap = useMemo(
+    () =>
+      detailRecapTagihan
+        ? allRecapGroups.find((g) => g.tagihanNumber === detailRecapTagihan) ?? null
+        : null,
+    [allRecapGroups, detailRecapTagihan]
+  );
+
+  const editingRecapGroup = useMemo(
+    () =>
+      editingRecapTagihan
+        ? allRecapGroups.find((g) => g.tagihanNumber === editingRecapTagihan) ?? null
+        : null,
+    [allRecapGroups, editingRecapTagihan]
+  );
+
+  const originalRecapIds = useMemo(
+    () => (editingRecapGroup ? editingRecapGroup.records.map((r) => r.id) : []),
+    [editingRecapGroup]
+  );
+
+  const originalRecapIdSet = useMemo(() => new Set(originalRecapIds), [originalRecapIds]);
+  const draftRecapIdSet = useMemo(() => new Set(draftRecapIds), [draftRecapIds]);
+
+  const draftIncludedRecords = useMemo(
+    () => sortRecordsByNoInvoiceAsc(records.filter((r) => draftRecapIdSet.has(r.id))),
+    [records, draftRecapIdSet]
+  );
+
+  const draftTotalNominal = useMemo(
+    () =>
+      draftIncludedRecords.reduce(
+        (sum, rec) => sum + Math.round(Number(rec.grandTotal) || 0),
+        0
+      ),
+    [draftIncludedRecords]
+  );
+
+  const recapEditDiff = useMemo(
+    () => computeRecapMembershipDiff(originalRecapIds, draftRecapIds),
+    [originalRecapIds, draftRecapIds]
+  );
+
+  const eligibleToAddRecords = useMemo(() => {
+    if (!editingRecapTagihan) return [];
+    const candidates = records.filter(
+      (rec) =>
+        !draftRecapIdSet.has(rec.id) &&
+        (!hasBillingStatus(rec.statusTagihan) || originalRecapIdSet.has(rec.id))
+    );
+    return sortRecordsByNoInvoiceAsc(
+      filterSavedInvoices(candidates, recapEditSearch, recapEditClientFilter)
+    );
+  }, [
+    editingRecapTagihan,
+    records,
+    draftRecapIdSet,
+    originalRecapIdSet,
+    recapEditSearch,
+    recapEditClientFilter,
+  ]);
+
+  const handleOpenEditRecap = (recap: BillingRecapGroup) => {
+    setEditingRecapTagihan(recap.tagihanNumber);
+    setDraftRecapIds(recap.records.map((r) => r.id));
+    setRecapEditSearch('');
+    setRecapEditClientFilter(
+      recap.clientGroup === 'GOFLEET'
+        ? 'GOFLEET'
+        : recap.clientGroup === 'OLX'
+        ? 'OLX'
+        : 'ALL'
+    );
+    setRecapEditError('');
+  };
+
+  const handleRemoveFromDraftRecap = (id: string) => {
+    setDraftRecapIds((prev) => prev.filter((item) => item !== id));
+    setRecapEditError('');
+  };
+
+  const handleAddToDraftRecap = (id: string) => {
+    setDraftRecapIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setRecapEditError('');
+  };
+
+  const handleSaveRecapEdit = async (downloadPdfAfterSave: boolean = false) => {
+    if (!editingRecapTagihan || isSavingRecapEdit) return;
+    if (!recapEditDiff.hasChanges) {
+      setEditingRecapTagihan(null);
+      return;
+    }
+
+    setIsSavingRecapEdit(true);
+    setRecapEditError('');
+    try {
+      const targetTagihan = editingRecapTagihan;
+      const nextRecordsForPdf = draftIncludedRecords;
+      await onUpdateRecapInvoices(
+        targetTagihan,
+        recapEditDiff.addedIds,
+        recapEditDiff.removedIds
+      );
+      if (downloadPdfAfterSave && nextRecordsForPdf.length > 0) {
+        const {
+          DEFAULT_BILLING_RECIPIENT,
+          formatIndonesianDate,
+          generateAndDownloadBillingPdf,
+        } = await import('../utils/billingPdfGenerator');
+        generateAndDownloadBillingPdf({
+          records: nextRecordsForPdf,
+          tagihanNumber: targetTagihan,
+          tanggalRekapan: formatIndonesianDate(),
+          namaPenerima: DEFAULT_BILLING_RECIPIENT,
+        });
+      }
+      setEditingRecapTagihan(null);
+    } catch (err: unknown) {
+      setRecapEditError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyimpan perubahan rekapan ke Supabase.'
+      );
+    } finally {
+      setIsSavingRecapEdit(false);
+    }
+  };
 
   const filteredRecapGroups = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -573,13 +732,23 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                           <div className="inline-flex items-center justify-end gap-2">
                             <button
                               type="button"
-                              onClick={() => setDetailRecap(recap)}
+                              onClick={() => setDetailRecapTagihan(recap.tagihanNumber)}
                               data-testid={`recap-detail-btn-${recap.tagihanNumber}`}
                               aria-label={`Lihat Detail Rekapan ${recap.label}`}
                               className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/50 border border-[#547792]/55 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5 text-[#3E5C73]" aria-hidden="true" />
                               <span>Lihat Detail</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditRecap(recap)}
+                              data-testid={`recap-edit-btn-${recap.tagihanNumber}`}
+                              aria-label={`Edit Rekapan ${recap.label}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] sm:min-h-0 sm:py-1.5 text-xs font-semibold text-[#213448] bg-[#EAE0CF]/75 hover:bg-[#DFD2BC] border border-[#547792]/45 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5 text-[#213448]" aria-hidden="true" />
+                              <span>Edit</span>
                             </button>
                             <button
                               type="button"
@@ -1034,7 +1203,7 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
           data-testid="recap-detail-modal"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
-              setDetailRecap(null);
+              setDetailRecapTagihan(null);
             }
           }}
         >
@@ -1057,7 +1226,7 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setDetailRecap(null)}
+                onClick={() => setDetailRecapTagihan(null)}
                 aria-label="Tutup Modal Detail Rekapan"
                 data-testid="recap-detail-close-btn"
                 className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors cursor-pointer shrink-0"
@@ -1131,10 +1300,23 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setDetailRecap(null)}
+                  onClick={() => setDetailRecapTagihan(null)}
                   className="px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/55 rounded-lg transition-colors cursor-pointer"
                 >
                   Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = detailRecap;
+                    setDetailRecapTagihan(null);
+                    handleOpenEditRecap(target);
+                  }}
+                  data-testid="recap-detail-edit-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-[#EAE0CF] hover:bg-[#DFD2BC] border border-[#547792]/40 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Edit Rekapan</span>
                 </button>
                 <button
                   type="button"
@@ -1164,6 +1346,354 @@ export const InvoiceArchiveView: React.FC<InvoiceArchiveViewProps> = ({
                   )}
                   <span>Download Excel</span>
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit Rekapan Tagihan (Take Out / Tambah Invoice) */}
+      {editingRecapTagihan && editingRecapGroup && (
+        <div
+          className="no-print fixed inset-0 z-50 bg-[#213448]/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="recap-edit-modal-title"
+          data-testid="recap-edit-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSavingRecapEdit) {
+              setEditingRecapTagihan(null);
+            }
+          }}
+        >
+          <div className="bg-white rounded-2xl border border-[#547792]/35 shadow-xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+            {/* Header */}
+            <div className="px-5 sm:px-6 py-4 bg-[#213448] text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <h2
+                  id="recap-edit-modal-title"
+                  className="text-sm font-bold flex items-center gap-2"
+                >
+                  <Pencil className="w-4 h-4 text-[#EAE0CF] shrink-0" aria-hidden="true" />
+                  <span>
+                    Edit Rekapan Tagihan #{editingRecapTagihan} - {editingRecapGroup.clientLabel}
+                  </span>
+                </h2>
+                <p className="text-[11px] text-[#94B4C1] mt-0.5">
+                  Keluarkan (take out) invoice yang tidak jadi ditagih atau tambahkan invoice yang belum direkap.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingRecapEdit}
+                onClick={() => setEditingRecapTagihan(null)}
+                aria-label="Tutup Modal Edit Rekapan"
+                data-testid="recap-edit-close-btn"
+                className="p-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:p-1.5 flex items-center justify-center rounded-lg text-[#94B4C1] hover:text-white hover:bg-[#547792]/30 transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Body: 2 Columns (Included vs Available Unbilled) */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 bg-[#F8FAFC]">
+              {/* Panel Kiri: Invoice di Dalam Rekapan Ini */}
+              <div className="bg-white rounded-xl border border-[#547792]/30 flex flex-col overflow-hidden min-h-[320px] max-h-[58vh]">
+                <div className="px-4 py-3 bg-[#F7F5F0] border-b border-[#547792]/25 flex items-center justify-between gap-2 shrink-0">
+                  <div>
+                    <div className="text-xs font-bold text-[#213448]">
+                      Invoice di Rekapan #{editingRecapTagihan}
+                    </div>
+                    <div className="text-[11px] text-[#3E5C73] mt-0.5 font-mono tabular-nums">
+                      {draftIncludedRecords.length} unit · Rp {formatCurrencyComma(draftTotalNominal)}
+                    </div>
+                  </div>
+                  {recapEditDiff.hasChanges && (
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold">
+                      {recapEditDiff.addedIds.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          +{recapEditDiff.addedIds.length} baru
+                        </span>
+                      )}
+                      {recapEditDiff.removedIds.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">
+                          -{recapEditDiff.removedIds.length} keluar
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 overflow-y-auto divide-y divide-[#94B4C1]/20">
+                  {draftIncludedRecords.length === 0 ? (
+                    <div className="p-6 text-center space-y-2">
+                      <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        <AlertCircle className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <p className="text-xs font-bold text-[#213448]">
+                        Semua invoice telah dikeluarkan dari Rekapan #{editingRecapTagihan}
+                      </p>
+                      <p className="text-[11px] text-[#3E5C73] leading-relaxed">
+                        Jika disimpan dalam kondisi kosong, Rekapan #{editingRecapTagihan} akan
+                        dihapus dari daftar rekapan dan seluruh invoicenya kembali ke status Belum
+                        Direkap.
+                      </p>
+                    </div>
+                  ) : (
+                    draftIncludedRecords.map((rec, idx) => {
+                      const isNewlyAdded = !originalRecapIdSet.has(rec.id);
+                      const badge = getClientBadgeMeta(rec.presetId);
+                      return (
+                        <div
+                          key={rec.id}
+                          data-testid={`recap-edit-included-${rec.id}`}
+                          className={`px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs ${
+                            isNewlyAdded ? 'bg-emerald-50/50' : 'hover:bg-[#F7F5F0]/60'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono text-[11px] text-[#3E5C73] tabular-nums">
+                                {idx + 1}.
+                              </span>
+                              <span className="font-mono font-bold text-[#213448]">
+                                {rec.noInvoice}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${badge.pillClass}`}
+                              >
+                                {badge.label}
+                              </span>
+                              {isNewlyAdded && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                  Baru
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#3E5C73] truncate mt-0.5">
+                              <span className="font-mono font-semibold text-[#213448]">
+                                {rec.noPolisi}
+                              </span>{' '}
+                              · {getRecordDisplayModel(rec)} ·{' '}
+                              <span className="font-mono">{getRecordDisplayNoSpo(rec)}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <span className="font-mono font-bold tabular-nums text-[#213448] whitespace-nowrap">
+                              Rp {formatCurrencyComma(rec.grandTotal)}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isSavingRecapEdit}
+                              onClick={() => handleRemoveFromDraftRecap(rec.id)}
+                              data-testid={`recap-edit-remove-${rec.id}`}
+                              aria-label={`Keluarkan invoice ${rec.noInvoice} dari rekapan`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] sm:min-h-0 text-[11px] font-semibold text-red-700 bg-white hover:bg-red-50 border border-red-300 rounded-lg transition-colors whitespace-nowrap disabled:opacity-45 cursor-pointer"
+                            >
+                              <MinusCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Keluarkan</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* Panel Kanan: Tambahkan Invoice Belum Direkap */}
+              <div className="bg-white rounded-xl border border-[#547792]/30 flex flex-col overflow-hidden min-h-[320px] max-h-[58vh]">
+                <div className="px-4 py-3 bg-[#F7F5F0] border-b border-[#547792]/25 space-y-2.5 shrink-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-[#213448]">
+                      Tambah Invoice Belum Direkap
+                    </div>
+                    <span className="text-[11px] font-mono tabular-nums text-[#3E5C73]">
+                      {eligibleToAddRecords.length} tersedia
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1">
+                      <Search
+                        className="w-3.5 h-3.5 text-[#3E5C73] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="text"
+                        value={recapEditSearch}
+                        onChange={(e) => setRecapEditSearch(e.target.value)}
+                        placeholder="Cari No. Invoice, No. Polisi, Model, SPO..."
+                        aria-label="Cari invoice belum direkap untuk ditambahkan"
+                        data-testid="recap-edit-search-input"
+                        className="w-full pl-8 pr-7 py-1.5 text-xs text-[#1B2B3C] bg-white border border-[#547792]/35 rounded-lg focus:border-[#486B85] focus:ring-2 focus:ring-[#486B85]/25"
+                      />
+                      {recapEditSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setRecapEditSearch('')}
+                          aria-label="Bersihkan pencarian invoice"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-[#3E5C73] hover:text-[#213448] cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div
+                      className="inline-flex items-center p-0.5 rounded-lg bg-white border border-[#547792]/35 shrink-0"
+                      role="group"
+                      aria-label="Filter klien invoice tersedia"
+                    >
+                      {(
+                        [
+                          { id: 'ALL', label: 'Semua' },
+                          { id: 'GOFLEET', label: 'GoFleet' },
+                          { id: 'OLX', label: 'OLXMobbi' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setRecapEditClientFilter(opt.id)}
+                          aria-pressed={recapEditClientFilter === opt.id}
+                          className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                            recapEditClientFilter === opt.id
+                              ? 'bg-[#213448] text-white'
+                              : 'text-[#3E5C73] hover:text-[#213448]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto divide-y divide-[#94B4C1]/20">
+                  {eligibleToAddRecords.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-[#3E5C73]">
+                      Tidak ada invoice belum direkap yang sesuai filter saat ini.
+                    </div>
+                  ) : (
+                    eligibleToAddRecords.map((rec) => {
+                      const wasRemovedInSession = originalRecapIdSet.has(rec.id);
+                      const badge = getClientBadgeMeta(rec.presetId);
+                      return (
+                        <div
+                          key={rec.id}
+                          data-testid={`recap-edit-available-${rec.id}`}
+                          className={`px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs ${
+                            wasRemovedInSession ? 'bg-amber-50/50' : 'hover:bg-[#F7F5F0]/60'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono font-bold text-[#213448]">
+                                {rec.noInvoice}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${badge.pillClass}`}
+                              >
+                                {badge.label}
+                              </span>
+                              {wasRemovedInSession && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                  Baru dikeluarkan
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#3E5C73] truncate mt-0.5">
+                              <span className="font-mono font-semibold text-[#213448]">
+                                {rec.noPolisi}
+                              </span>{' '}
+                              · {getRecordDisplayModel(rec)} ·{' '}
+                              <span className="font-mono">{getRecordDisplayNoSpo(rec)}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <span className="font-mono font-bold tabular-nums text-[#213448] whitespace-nowrap">
+                              Rp {formatCurrencyComma(rec.grandTotal)}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isSavingRecapEdit}
+                              onClick={() => handleAddToDraftRecap(rec.id)}
+                              data-testid={`recap-edit-add-${rec.id}`}
+                              aria-label={`Tambahkan invoice ${rec.noInvoice} ke rekapan`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] sm:min-h-0 text-[11px] font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg transition-colors whitespace-nowrap disabled:opacity-45 cursor-pointer"
+                            >
+                              <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Tambah</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {recapEditError && (
+              <div
+                role="alert"
+                className="mx-5 mb-2 p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2 text-xs text-red-700 shrink-0"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{recapEditError}</span>
+              </div>
+            )}
+
+            {/* Footer Actions */}
+            <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#547792]/25 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="text-xs text-[#3E5C73]">
+                Total Baru ({draftIncludedRecords.length} Unit):{' '}
+                <strong className="font-mono text-sm text-[#213448] tabular-nums ml-1">
+                  Rp {formatCurrencyComma(draftTotalNominal)}
+                </strong>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isSavingRecapEdit}
+                  onClick={() => setEditingRecapTagihan(null)}
+                  className="px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#213448] bg-white hover:bg-[#EAE0CF]/40 border border-[#547792]/55 rounded-lg transition-colors disabled:opacity-45 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={!recapEditDiff.hasChanges || isSavingRecapEdit}
+                  onClick={() => handleSaveRecapEdit(false)}
+                  data-testid="recap-edit-save-btn"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#213448] hover:bg-[#162638] rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isSavingRecapEdit ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>Simpan Perubahan</span>
+                </button>
+                {draftIncludedRecords.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={!recapEditDiff.hasChanges || isSavingRecapEdit}
+                    onClick={() => handleSaveRecapEdit(true)}
+                    data-testid="recap-edit-save-pdf-btn"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 text-xs font-semibold text-white bg-[#547792] hover:bg-[#213448] rounded-lg shadow-xs transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {isSavingRecapEdit ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>Simpan &amp; Download PDF</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
