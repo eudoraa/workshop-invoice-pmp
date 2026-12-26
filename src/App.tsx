@@ -22,8 +22,14 @@ import { DashboardView } from './components/DashboardView';
 import { ScaledA4Preview } from './components/ScaledA4Preview';
 import { Sidebar } from './components/Sidebar';
 import { UserProfile } from './types/auth';
+import { useIsMobileViewport } from './hooks/useIsMobileViewport';
+import { useMobileTheme } from './hooks/useMobileTheme';
 import { adminListUsers, fetchCurrentProfile, signOutUser } from './utils/authService';
 import { getSupabaseClient, isSupabaseConfigured } from './utils/supabaseClient';
+
+const MobileAppShell = lazy(() =>
+  import('./components/mobile/MobileAppShell').then((m) => ({ default: m.MobileAppShell }))
+);
 
 const AdminUsersView = lazy(() =>
   import('./components/AdminUsersView').then((m) => ({ default: m.AdminUsersView }))
@@ -174,6 +180,10 @@ function loadSavedPkbData(): PkbData {
 }
 
 export default function App() {
+  const isMobileViewport = useIsMobileViewport();
+  const { theme: mobileTheme, toggleTheme: handleToggleMobileTheme } =
+    useMobileTheme(isMobileViewport);
+
   const [authStatus, setAuthStatus] = useState<
     'LOADING' | 'UNAUTHENTICATED' | 'FORCE_PASSWORD_CHANGE' | 'AUTHENTICATED'
   >('LOADING');
@@ -770,7 +780,58 @@ export default function App() {
 
   return (
     <>
-      {/* Seluruh Aplikasi Interaktif disembunyikan saat Cetak Printer */}
+      {isMobileViewport ? (
+        <Suspense
+          fallback={
+            <div className="print:hidden min-h-screen bg-[#F4F6F9] flex flex-col items-center justify-center gap-3 text-slate-600">
+              <Loader2 className="w-6 h-6 animate-spin text-[#1E40AF]" aria-hidden="true" />
+              <span className="text-xs font-semibold">Memuat tampilan mobile...</span>
+            </div>
+          }
+        >
+          <MobileAppShell
+            activePage={activePage}
+            onSelectPage={handleSelectPage}
+            theme={mobileTheme}
+            onToggleTheme={handleToggleMobileTheme}
+            currentUser={currentUser}
+            onProfileUpdated={(updated) => setCurrentUser(updated)}
+            onSignOut={() => handleSignOut()}
+            adminBadgeCount={adminBadgeCount}
+            onAdminBadgeCountUpdate={setAdminBadgeCount}
+            archivedInvoices={archivedInvoices}
+            isArchiveLoading={isArchiveLoading}
+            archiveError={archiveError}
+            sheetsStatus={sheetsStatus}
+            archiveViewMode={archiveViewMode}
+            onArchiveViewModeChange={setArchiveViewMode}
+            onRefreshArchive={() => refreshArchive()}
+            onOpenArchivedInvoice={handleOpenArchivedInvoice}
+            onDeleteArchivedInvoice={handleDeleteArchivedInvoice}
+            onMarkInvoicesBilled={handleMarkInvoicesBilled}
+            activeDraft={activeDraft}
+            invoiceData={invoiceData}
+            pkbData={pkbData}
+            invoiceGrandTotal={invoiceTotals.grandTotal}
+            templateStyle={templateStyle}
+            onChangeTemplateStyle={setTemplateStyle}
+            onInvoiceChange={handleInvoiceFormChange}
+            onPkbChange={handlePkbFormChange}
+            editingInvoiceNo={editingInvoice ? editingInvoice.noInvoice : null}
+            onExitEditMode={() => setEditingInvoice(null)}
+            targetFilename={targetFilename}
+            isSavingAndDownloading={isSavingAndDownloading}
+            onOpenSpoModal={() => setIsSpoModalOpen(true)}
+            onRequestReset={() => setIsResetConfirmOpen(true)}
+            onPrimaryDownloadClick={handleDownloadPdfClick}
+            calculatorState={calculatorState}
+            onCalculatorStateChange={setCalculatorState}
+            toastMessage={toastMessage}
+            onNotify={setToastMessage}
+          />
+        </Suspense>
+      ) : (
+      /* Seluruh Aplikasi Interaktif Desktop disembunyikan saat Cetak Printer (100% UTUH) */
       <div className="print:hidden min-h-screen bg-[#F4F6F9] text-[#0F172A] flex flex-col lg:flex-row">
         {/* Kolom Kiri: Collapsible Sidebar Navigasi */}
       <Sidebar
@@ -1157,7 +1218,7 @@ export default function App() {
         </main>
       </div>
 
-      {/* Floating Windows Standard Calculator */}
+      {/* Floating Windows Standard Calculator (Desktop Only) */}
       {isCalculatorOpen && (
         <Suspense fallback={null}>
           <FloatingCalculator
@@ -1174,8 +1235,10 @@ export default function App() {
           />
         </Suspense>
       )}
+      </div>
+      )}
 
-      {/* Modal Ekstrak SPO / PO */}
+      {/* Modal Ekstrak SPO / PO (Shared Desktop & Mobile) */}
       {isSpoModalOpen && (
         <Suspense fallback={null}>
           <SpoModal
@@ -1354,7 +1417,6 @@ export default function App() {
           </div>
         </div>
       )}
-      </div>
 
       {/* Kontainer Khusus Cetak A4 (100% tanpa scale/transform/padding workspace) */}
       {(activePage === 'INVOICE' || activePage === 'PKB') && (

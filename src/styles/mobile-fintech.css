@@ -1,0 +1,224 @@
+/* Isolated Mobile App Fintech Theme (< 1024px ONLY)
+ * Strictly scoped to .pmp-mobile-shell so Desktop Web (>= 1024px) is 100% untouched.
+ */
+
+.pmp-mobile-shell {
+  --m-bg-canvas: #F4F6F9;
+  --m-bg-surface: #FFFFFF;
+  --m-bg-elevated: #FFFFFF;
+  --m-bg-subtle: #EEF1F6;
+  --m-border-hairline: #E2E6EE;
+  --m-border-strong: #CBD2DE;
+  --m-text-primary: #0F172A;
+  --m-text-secondary: #475569;
+  --m-text-muted: #5B6472;
+  --m-accent-primary: #1E40AF;
+  --m-accent-primary-hover: #1E3A8A;
+  --m-accent-soft: #EFF6FF;
+  --m-accent-on-primary: #FFFFFF;
+  --m-accent-text: #1E40AF;
+  --m-accent-secondary: #0E7490;
+  --m-excel-bg: #166534;
+  --m-excel-hover: #14532D;
+  --m-excel-text: #FFFFFF;
+  --m-backdrop: rgba(15, 23, 42, 0.45);
+
+  --m-badge-success-bg: #DCFCE7;
+  --m-badge-success-text: #166534;
+  --m-badge-warning-bg: #FEF3C7;
+  --m-badge-warning-text: #92400E;
+  --m-badge-danger-bg: #FEE2E2;
+  --m-badge-danger-text: #991B1B;
+  --m-badge-gofleet-bg: #DBEAFE;
+  --m-badge-gofleet-text: #1E40AF;
+  --m-badge-olx-bg: #FFEDD5;
+  --m-badge-olx-text: #9A3412;
+  --m-badge-neutral-bg: #F1F5F9;
+  --m-badge-neutral-text: #334155;
+
+  --m-nav-glass: rgba(255, 255, 255, 0.90);
+  --m-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+  --m-shadow-elevated: 0 16px 40px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+  --m-shadow-fab: 0 8px 20px rgba(30, 64, 175, 0.34);
+  --m-skeleton-base: #E6EBF3;
+  --m-skeleton-shine: #F6F8FB;
+
+  background-color: var(--m-bg-canvas);
+  color: var(--m-text-primary);
+  min-height: 100dvh;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.pmp-mobile-shell.pmp-mobile-dark {
+  color-scheme: dark;
+  --m-bg-canvas: #0B1120;
+  --m-bg-surface: #131C31;
+  --m-bg-elevated: #1B2640;
+  --m-bg-subtle: #0F172A;
+  --m-border-hairline: #22304D;
+  --m-border-strong: #334568;
+  --m-text-primary: #F1F5F9;
+  --m-text-secondary: #B6C2D6;
+  --m-text-muted: #8FA0BA;
+  --m-accent-primary: #2563EB;
+  --m-accent-primary-hover: #1D4ED8;
+  --m-accent-soft: rgba(59, 130, 246, 0.16);
+  --m-accent-on-primary: #FFFFFF;
+  --m-accent-text: #60A5FA;
+  --m-accent-secondary: #2DD4BF;
+  --m-excel-bg: #15803D;
+  --m-excel-hover: #166534;
+  --m-excel-text: #FFFFFF;
+  --m-backdrop: rgba(2, 6, 23, 0.68);
+
+  --m-badge-success-bg: rgba(34, 197, 94, 0.16);
+  --m-badge-success-text: #86EFAC;
+  --m-badge-warning-bg: rgba(245, 158, 11, 0.16);
+  --m-badge-warning-text: #FCD34D;
+  --m-badge-danger-bg: rgba(239, 68, 68, 0.16);
+  --m-badge-danger-text: #FCA5A5;
+  --m-badge-gofleet-bg: rgba(59, 130, 246, 0.18);
+  --m-badge-gofleet-text: #93C5FD;
+  --m-badge-olx-bg: rgba(249, 115, 22, 0.18);
+  --m-badge-olx-text: #FDBA74;
+  --m-badge-neutral-bg: rgba(148, 163, 184, 0.15);
+  --m-badge-neutral-text: #CBD5E1;
+
+  --m-nav-glass: rgba(19, 28, 49, 0.90);
+  --m-shadow-card: 0 1px 2px rgba(2, 6, 23, 0.35), 0 6px 20px rgba(2, 6, 23, 0.25);
+  --m-shadow-elevated: 0 20px 48px rgba(2, 6, 23, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --m-shadow-fab: 0 8px 22px rgba(37, 99, 235, 0.44);
+  --m-skeleton-base: #19243D;
+  --m-skeleton-shine: #243354;
+}
+
+.pmp-mobile-shell .m-card {
+  background-color: var(--m-bg-surface);
+  border: 1px solid var(--m-border-hairline);
+  border-radius: 18px;
+  box-shadow: var(--m-shadow-card);
+  transition: background-color 220ms ease, border-color 220ms ease, transform 160ms ease;
+}
+
+.pmp-mobile-shell .m-bottom-nav {
+  background: var(--m-nav-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--m-border-hairline);
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+.pmp-mobile-shell .m-sticky-action-bar {
+  background: var(--m-nav-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--m-border-hairline);
+}
+
+/* Printable A4 Paper Invariant: ALWAYS crisp pure white even in Mobile Dark Mode */
+.print-paper-surface {
+  color-scheme: light !important;
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+
+/* Shimmer Skeleton */
+.pmp-mobile-shell .m-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--m-skeleton-base) 25%,
+    var(--m-skeleton-shine) 50%,
+    var(--m-skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: pmpMobileShimmer 1.35s infinite linear;
+  border-radius: 10px;
+}
+
+@keyframes pmpMobileShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Scan Line for SPO Extraction */
+.pmp-mobile-shell .m-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--m-accent-primary), var(--m-accent-secondary), transparent);
+  box-shadow: 0 0 12px var(--m-accent-primary);
+  animation: pmpScanSweep 1.15s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pmpScanSweep {
+  0% { top: 8%; }
+  50% { top: 90%; }
+  100% { top: 8%; }
+}
+
+/* View Entrance */
+.pmp-mobile-shell .m-view-enter {
+  animation: pmpMobileViewEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pmpMobileViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Clean Dark Mode adapter for reused desktop form panels inside mobile shell ONLY */
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .pmp-card,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .bg-white {
+  background-color: var(--m-bg-surface) !important;
+  border-color: var(--m-border-hairline) !important;
+  color: var(--m-text-primary) !important;
+}
+
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .bg-slate-50,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .bg-slate-100,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .bg-\[\#F8FAFC\],
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .bg-\[\#F7F5F0\] {
+  background-color: var(--m-bg-subtle) !important;
+  border-color: var(--m-border-hairline) !important;
+}
+
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt input,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt textarea,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt select {
+  background-color: var(--m-bg-subtle) !important;
+  border-color: var(--m-border-strong) !important;
+  color: var(--m-text-primary) !important;
+}
+
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .text-slate-900,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .text-slate-800,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .text-\[\#0F172A\],
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .text-\[\#213448\] {
+  color: var(--m-text-primary) !important;
+}
+
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .text-slate-700,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .text-slate-600,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .text-slate-500,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .text-\[\#3E5C73\] {
+  color: var(--m-text-secondary) !important;
+}
+
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .border-slate-200,
+.pmp-mobile-shell.pmp-mobile-dark .pmp-mobile-form-adapt .border-slate-300 {
+  border-color: var(--m-border-hairline) !important;
+}
+
+/* Ensure .print-paper-surface inside adapted containers always stays white */
+.pmp-mobile-shell.pmp-mobile-dark .print-paper-surface,
+.pmp-mobile-shell.pmp-mobile-dark .print-paper-surface * {
+  color-scheme: light;
+}
