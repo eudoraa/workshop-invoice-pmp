@@ -349,26 +349,110 @@ export async function renderStampedSpoPdf(
   };
 }
 
+function isMobileOrIosDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIos =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  return isIos || isAndroid;
+}
+
+export interface StampedSpoDownloadResult {
+  filenames: string[];
+  usedNativeShare: boolean;
+  cancelled?: boolean;
+}
+
+/**
+ * Downloads a single stamped SPO page as JPEG (used by per-page fallback buttons).
+ */
+export function downloadSingleStampedSpoPageJpeg(
+  page: StampedSpoPage,
+  totalPages: number,
+  noPolisi: string
+): string {
+  const suffix = totalPages > 1 ? `Hal ${page.pageNumber}` : '';
+  const filename = getSpoStempFilename(noPolisi, 'jpeg', suffix);
+  triggerDataUrlDownload(page.jpegDataUrl, filename);
+  return filename;
+}
+
 /**
  * Downloads the rendered SPO Stemp pages in either PDF (single multi-page file)
- * or JPEG format (one file per page).
+ * or JPEG format (all pages):
+ * - Multi-page JPEG on iPhone/Android uses the native Web Share Sheet synchronously
+ *   so ALL pages can be saved at once ("Save N Images" / "Save to Files") without
+ *   iOS Safari cancelling earlier downloads.
+ * - Multi-page JPEG on desktop downloads every page sequentially with a short stagger.
  */
-export function downloadStampedSpoOutput(
+export async function downloadStampedSpoOutput(
   pages: StampedSpoPage[],
   noPolisi: string,
   format: StempelDownloadFormat
-): string[] {
-  if (!pages.length) return [];
+): Promise<StampedSpoDownloadResult> {
+  if (!pages.length) {
+    return { filenames: [], usedNativeShare: false };
+  }
 
   if (format === 'jpeg') {
-    const downloaded: string[] = [];
-    pages.forEach((p, idx) => {
-      const suffix = pages.length > 1 ? `Hal ${idx + 1}` : '';
-      const filename = getSpoStempFilename(noPolisi, 'jpeg', suffix);
-      triggerDataUrlDownload(p.jpegDataUrl, filename);
-      downloaded.push(filename);
+    // 1-page JPEG: single direct Blob download works everywhere (iPhone + Desktop)
+    if (pages.length === 1) {
+      const filename = getSpoStempFilename(noPolisi, 'jpeg');
+      triggerDataUrlDownload(pages[0].jpegDataUrl, filename);
+      return { filenames: [filename], usedNativeShare: false };
+    }
+
+    // Multi-page JPEG on mobile/iOS: use native Share Sheet so ALL pages save in 1 tap
+    const fileEntries = pages.map((p, idx) => {
+      const filename = getSpoStempFilename(noPolisi, 'jpeg', `Hal ${idx + 1}`);
+      const blob = dataUrlToBlob(p.jpegDataUrl);
+      return { filename, blob };
     });
-    return downloaded;
+
+    if (
+      isMobileOrIosDevice() &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof File !== 'undefined'
+    ) {
+      const shareFiles = fileEntries.map(
+        ({ filename, blob }) => new File([blob], filename, { type: 'image/jpeg' })
+      );
+      const canShareFiles =
+        typeof navigator.canShare !== 'function' ||
+        navigator.canShare({ files: shareFiles });
+
+      if (canShareFiles) {
+        try {
+          await navigator.share({
+            files: shareFiles,
+            title: `SPO Stemp ${noPolisi || ''}`.trim(),
+          });
+          return {
+            filenames: fileEntries.map((f) => f.filename),
+            usedNativeShare: true,
+          };
+        } catch (err: unknown) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return { filenames: [], usedNativeShare: true, cancelled: true };
+          }
+          // Fall through to sequential download if share fails
+        }
+      }
+    }
+
+    // Desktop (or fallback): sequential staggered Blob downloads so Page 1 isn't overwritten
+    const downloaded: string[] = [];
+    for (let i = 0; i < fileEntries.length; i++) {
+      if (i > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+      }
+      triggerBlobDownload(fileEntries[i].blob, fileEntries[i].filename);
+      downloaded.push(fileEntries[i].filename);
+    }
+    return { filenames: downloaded, usedNativeShare: false };
   }
 
   const first = pages[0];
@@ -388,5 +472,5 @@ export function downloadStampedSpoOutput(
   const filename = getSpoStempFilename(noPolisi, 'pdf');
   const pdfBlob = doc.output('blob');
   triggerBlobDownload(pdfBlob, filename);
-  return [filename];
+  return { filenames: [filename], usedNativeShare: false };
 }

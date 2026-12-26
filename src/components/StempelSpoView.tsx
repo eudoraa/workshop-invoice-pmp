@@ -23,6 +23,7 @@ import {
   StempelDownloadFormat,
 } from '../utils/spoStempelParser';
 import {
+  downloadSingleStampedSpoPageJpeg,
   downloadStampedSpoOutput,
   renderStampedSpoPdf,
   StampedSpoPage,
@@ -246,9 +247,20 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
         pagesToExport = rendered.pages;
         setStampedSpoPages(pagesToExport);
       }
-      const spoNames = downloadStampedSpoOutput(pagesToExport, data.noPolisi, downloadFormat);
-      if (spoNames.length > 0) {
-        onNotify?.(`Mengunduh ${spoNames.join(', ')}`);
+      const result = await downloadStampedSpoOutput(
+        pagesToExport,
+        data.noPolisi,
+        downloadFormat
+      );
+      if (result.cancelled) {
+        return;
+      }
+      if (result.filenames.length > 0) {
+        onNotify?.(
+          result.usedNativeShare
+            ? `Membuka menu simpan/bagikan ${result.filenames.length} halaman SPO Stemp (${downloadFormat.toUpperCase()}).`
+            : `Mengunduh ${result.filenames.length > 1 ? `${result.filenames.length} halaman: ` : ''}${result.filenames.join(', ')}`
+        );
       }
     } catch (err: unknown) {
       setErrorMessage(
@@ -869,7 +881,9 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
                   <span>
                     {isDownloadingSpoStemp
                       ? 'Menyiapkan...'
-                      : `Download SPO Stemp`}
+                      : stampedSpoPages.length > 1 && downloadFormat === 'jpeg'
+                      ? `Download SPO Stemp (${stampedSpoPages.length} Hal)`
+                      : 'Download SPO Stemp'}
                   </span>
                 </button>
               </div>
@@ -971,6 +985,29 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
                           key={p.pageNumber}
                           className="bg-white rounded-sm shadow-md border border-slate-300 overflow-hidden"
                         >
+                          {stampedSpoPages.length > 1 && (
+                            <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-xs">
+                              <span className="font-semibold text-slate-700">
+                                Halaman {p.pageNumber} dari {stampedSpoPages.length}
+                                {p.pageNumber === stampedSpoPages.length ? ' (Dengan Stempel)' : ''}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const name = downloadSingleStampedSpoPageJpeg(
+                                    p,
+                                    stampedSpoPages.length,
+                                    data.noPolisi
+                                  );
+                                  onNotify?.(`Mengunduh ${name}`);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#1E3A5F] bg-white hover:bg-slate-100 border border-slate-300 rounded-md cursor-pointer"
+                              >
+                                <Download className="w-3 h-3" aria-hidden="true" />
+                                <span>Download Hal {p.pageNumber} (JPEG)</span>
+                              </button>
+                            </div>
+                          )}
                           <img
                             src={p.jpegDataUrl}
                             alt={`Pratinjau SPO Stemp Halaman ${p.pageNumber}`}
