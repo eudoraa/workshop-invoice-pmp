@@ -7,11 +7,16 @@ import {
 } from './spoStempelParser';
 import {
   renderPdfBytesToJpegDataUrls,
+  triggerBlobDownload,
   triggerDataUrlDownload,
 } from './spoStempRenderer';
 
 const STAMP_ASSET_URL = '/assets/tanda-tangan-stamp.png';
 let cachedStampDataUrl: string | null = null;
+
+export async function preloadStampPngDataUrl(): Promise<string | null> {
+  return loadStampPngDataUrl();
+}
 
 async function loadStampPngDataUrl(): Promise<string | null> {
   if (cachedStampDataUrl) return cachedStampDataUrl;
@@ -525,7 +530,8 @@ export async function generateAndDownloadTandaTerima(
     return filename;
   }
 
-  doc.save(filename);
+  const pdfBlob = doc.output('blob');
+  triggerBlobDownload(pdfBlob, filename);
   return filename;
 }
 

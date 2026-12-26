@@ -138,15 +138,47 @@ export function detectMenyetujuiStampAnchor(
 }
 
 /**
- * Triggers a browser file download from a Data URL.
+ * Converts a base64 Data URL into a real Blob so iOS Safari can download large
+ * JPEG/PDF files reliably via Blob URL (avoiding iOS Data URL silent failures).
  */
-export function triggerDataUrlDownload(dataUrl: string, filename: string): void {
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64Data] = dataUrl.split(',');
+  const mimeMatch = header.match(/data:([^;]+);/i);
+  const mimeType = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+  const binary = atob(base64Data || '');
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
+}
+
+/**
+ * Triggers an iOS Safari & desktop safe file download using a Blob URL whose
+ * lifetime stays alive for 60s so iOS confirmation dialogs ("Do you want to download...?")
+ * never lose the underlying Blob before the user taps Download.
+ */
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const blobUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.href = dataUrl;
+  link.href = blobUrl;
   link.download = filename;
+  link.rel = 'noopener';
+  link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  window.setTimeout(() => {
+    URL.revokeObjectURL(blobUrl);
+  }, 60_000);
+}
+
+/**
+ * Triggers a browser file download from a Data URL via iOS-safe Blob conversion.
+ */
+export function triggerDataUrlDownload(dataUrl: string, filename: string): void {
+  triggerBlobDownload(dataUrlToBlob(dataUrl), filename);
 }
 
 /**
@@ -354,6 +386,7 @@ export function downloadStampedSpoOutput(
   });
 
   const filename = getSpoStempFilename(noPolisi, 'pdf');
-  doc.save(filename);
+  const pdfBlob = doc.output('blob');
+  triggerBlobDownload(pdfBlob, filename);
   return [filename];
 }

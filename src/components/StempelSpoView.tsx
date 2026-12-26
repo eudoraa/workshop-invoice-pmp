@@ -27,7 +27,10 @@ import {
   renderStampedSpoPdf,
   StampedSpoPage,
 } from '../utils/spoStempRenderer';
-import { generateAndDownloadTandaTerima } from '../utils/stempelSpoPdfGenerator';
+import {
+  generateAndDownloadTandaTerima,
+  preloadStampPngDataUrl,
+} from '../utils/stempelSpoPdfGenerator';
 import { ScaledA4Preview } from './ScaledA4Preview';
 import { StempelSpoPaperPreview } from './StempelSpoPaperPreview';
 
@@ -52,7 +55,8 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
   const [errorMessage, setErrorMessage] = useState<string>('');
 
   const [downloadFormat, setDownloadFormat] = useState<StempelDownloadFormat>('pdf');
-  const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [isDownloadingTandaTerima, setIsDownloadingTandaTerima] = useState<boolean>(false);
+  const [isDownloadingSpoStemp, setIsDownloadingSpoStemp] = useState<boolean>(false);
   const [previewTab, setPreviewTab] = useState<'TANDA_TERIMA' | 'SPO_STEMP'>('TANDA_TERIMA');
   const [previewScalePercent, setPreviewScalePercent] = useState<number>(100);
   const [mobileTab, setMobileTab] = useState<'FORM' | 'PREVIEW'>('FORM');
@@ -60,6 +64,11 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
   const tandaTerimaFilename = getTandaTerimaFilename(data.noPolisi, downloadFormat);
   const spoStempFilename = getSpoStempFilename(data.noPolisi, downloadFormat);
   const hasSpoStemp = stampedSpoPages.length > 0;
+
+  // Preload stamp PNG on mount so iOS Safari PDF downloads stay inside the immediate tap gesture
+  useEffect(() => {
+    preloadStampPngDataUrl().catch(() => {});
+  }, []);
 
   // Render stamped SPO preview whenever uploaded PDF bytes or fine-tune offsets change
   useEffect(() => {
@@ -206,46 +215,47 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
     }));
   };
 
-  const handleDownloadAll = async () => {
-    if (isDownloading) return;
-    setIsDownloading(true);
+  const handleDownloadTandaTerima = async () => {
+    if (isDownloadingTandaTerima) return;
+    setIsDownloadingTandaTerima(true);
     setErrorMessage('');
     try {
-      // 1. Download Tanda Terima (PDF or JPEG)
       const tandaName = await generateAndDownloadTandaTerima(data, downloadFormat);
+      onNotify?.(`Mengunduh ${tandaName}`);
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Gagal membuat file Tanda Terima.'
+      );
+    } finally {
+      setIsDownloadingTandaTerima(false);
+    }
+  };
 
-      // 2. Automatically download SPO Stemp if an SPO PDF was uploaded
-      let spoNames: string[] = [];
-      if (uploadedSpoBytes) {
-        let pagesToExport = stampedSpoPages;
-        if (pagesToExport.length === 0) {
-          const rendered = await renderStampedSpoPdf(uploadedSpoBytes, {
-            scale: 2.4,
-            offsetXMm: stampOffsetXMm,
-            offsetYMm: stampOffsetYMm,
-          });
-          pagesToExport = rendered.pages;
-          setStampedSpoPages(pagesToExport);
-        }
-
-        // Small stagger so browsers reliably permit both automatic downloads
-        await new Promise((resolve) => window.setTimeout(resolve, 300));
-        spoNames = downloadStampedSpoOutput(pagesToExport, data.noPolisi, downloadFormat);
+  const handleDownloadSpoStemp = async () => {
+    if (isDownloadingSpoStemp || !uploadedSpoBytes) return;
+    setIsDownloadingSpoStemp(true);
+    setErrorMessage('');
+    try {
+      let pagesToExport = stampedSpoPages;
+      if (pagesToExport.length === 0) {
+        const rendered = await renderStampedSpoPdf(uploadedSpoBytes, {
+          scale: 2.4,
+          offsetXMm: stampOffsetXMm,
+          offsetYMm: stampOffsetYMm,
+        });
+        pagesToExport = rendered.pages;
+        setStampedSpoPages(pagesToExport);
       }
-
+      const spoNames = downloadStampedSpoOutput(pagesToExport, data.noPolisi, downloadFormat);
       if (spoNames.length > 0) {
-        onNotify?.(
-          `Mengunduh ${1 + spoNames.length} file (${downloadFormat.toUpperCase()}): ${tandaName} & ${spoNames[0]}`
-        );
-      } else {
-        onNotify?.(`Mengunduh ${tandaName}`);
+        onNotify?.(`Mengunduh ${spoNames.join(', ')}`);
       }
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'Gagal membuat file Tanda Terima / SPO Stemp.'
+        err instanceof Error ? err.message : 'Gagal membuat file SPO Stemp.'
       );
     } finally {
-      setIsDownloading(false);
+      setIsDownloadingSpoStemp(false);
     }
   };
 
@@ -802,9 +812,9 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
                 </button>
               </div>
 
-              {/* Format Dropdown (PDF / JPEG) + Single Download Button */}
+              {/* Format Dropdown (PDF / JPEG) + Separate Download Buttons */}
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[40px] sm:min-h-0 bg-white border border-slate-300 rounded-lg">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[42px] sm:min-h-0 bg-white border border-slate-300 rounded-lg">
                   <span className="text-[11px] font-medium text-slate-500">Format:</span>
                   <select
                     aria-label="Format Download"
@@ -822,22 +832,44 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
 
                 <button
                   type="button"
-                  disabled={isDownloading || isRenderingSpoStemp}
-                  onClick={handleDownloadAll}
-                  data-testid="stempel-download-pdf-btn"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] sm:min-h-0 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer"
+                  disabled={isDownloadingTandaTerima}
+                  onClick={handleDownloadTandaTerima}
+                  data-testid="download-tanda-terima-btn"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[42px] sm:min-h-0 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 cursor-pointer"
                 >
-                  {isDownloading ? (
+                  {isDownloadingTandaTerima ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                   ) : (
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                   <span>
-                    {isDownloading
+                    {isDownloadingTandaTerima
                       ? 'Menyiapkan...'
-                      : hasSpoStemp
-                      ? `Download 2 File (${downloadFormat.toUpperCase()})`
-                      : `Download (${downloadFormat.toUpperCase()})`}
+                      : `Download Tanda Terima`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!hasSpoStemp || isDownloadingSpoStemp || isRenderingSpoStemp}
+                  onClick={handleDownloadSpoStemp}
+                  title={
+                    hasSpoStemp
+                      ? `Download ${spoStempFilename}`
+                      : 'Upload file PDF SPO terlebih dahulu untuk mengunduh SPO Stemp'
+                  }
+                  data-testid="download-spo-stemp-btn"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[42px] sm:min-h-0 text-xs font-semibold text-white bg-[#1E3A5F] hover:bg-[#162C49] rounded-lg shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isDownloadingSpoStemp || isRenderingSpoStemp ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isDownloadingSpoStemp
+                      ? 'Menyiapkan...'
+                      : `Download SPO Stemp`}
                   </span>
                 </button>
               </div>
@@ -846,15 +878,17 @@ export const StempelSpoView: React.FC<StempelSpoViewProps> = ({ onNotify }) => {
             {/* Output Filenames Strip */}
             <div className="px-2.5 py-2 rounded-xl bg-white/80 border border-slate-200 text-[11px] text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <div className="font-mono truncate" title={tandaTerimaFilename}>
-                <strong className="font-sans text-slate-800">1.</strong> {tandaTerimaFilename}
+                <strong className="font-sans text-slate-800">Tanda Terima:</strong>{' '}
+                {tandaTerimaFilename}
               </div>
               {hasSpoStemp ? (
                 <div className="font-mono truncate text-emerald-800" title={spoStempFilename}>
-                  <strong className="font-sans text-emerald-900">2.</strong> {spoStempFilename}
+                  <strong className="font-sans text-emerald-900">SPO Stemp:</strong>{' '}
+                  {spoStempFilename}
                 </div>
               ) : (
                 <span className="text-slate-500 shrink-0">
-                  {previewScalePercent}% · Upload SPO PDF agar SPO Stemp ikut diunduh
+                  {previewScalePercent}% · Upload SPO PDF untuk mengaktifkan Download SPO Stemp
                 </span>
               )}
             </div>
